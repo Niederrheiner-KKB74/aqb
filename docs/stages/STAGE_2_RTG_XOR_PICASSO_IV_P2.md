@@ -15,7 +15,7 @@ Die Probe ruft `graphics.library/ClipBlit` mit Minterm `$60` direkt auf. Beide P
 
 Die Tabelle gilt für beide Profile bei 800 × 600. `uaegfx` lief im BGRA32-Modus `50041303` und die emulierte Picasso IV im BGR24-Modus `50021201`. Der planare Pfad folgt bei diesen Werten dem XOR der Stiftindizes `1 XOR 2 = 3`. Beim gepackten Quellbitmap ergibt dieselbe Operation das bitweise RGB-XOR `$C070F8`. Damit ist die Abweichung im planaren Picasso96-Blit unabhängig von AQB `PUT` und mit beiden emulierten Karten reproduziert. Beide Karten verwenden `rtg.library` 40.3994. Die [P96-Treiberdokumentation](https://wiki.icomp.de/wiki/P96_Driver_Development#BlitPlanar2Direct) verortet Minterm 6 außerhalb der für `BlitPlanar2Direct` an den Kartentreiber weitergereichten Operationen.
 
-Die Diagnose ändert das Laufzeitverhalten nicht. Für eine Angleichung von `PUT` mit `$60` zwischen den Formaten bleibt festzulegen, ob AQB bei planaren Quellen die Stiftindex-Semantik oder generell RGB-XOR auf TrueColor-Zielen liefern soll. Die Wahl ist für bestehende Programme sichtbar.
+Die Diagnose ändert das Laufzeitverhalten nicht. Die anschließende [Korrektur für `PUT` mit `$60`](STAGE_2_P1_TRUECOLOR_XOR.md) legt RGB-XOR für 24- und 32-Bit-Picasso96-Ziele fest und dokumentiert die Auswirkung auf bestehende Programme.
 
 ## P1 – Zweiter RTG-Treiber
 
