@@ -13,6 +13,8 @@ Der Referenzvergleich aus P0.1 ist abgeschlossen. Alle acht Profile lieferten un
 
 Der P1-Prüfpunkt Speicher und Codeerzeugung ist bestanden. Der [Erstlauf](STAGE_2_P1_SPEICHER_CODEERZEUGUNG.md) belegt Stackwechsel, High Fast RAM und die getesteten 68000-Trap-Pfade. Nach der Korrektur des konstanten Boolean-XOR bestand der [Retest](STAGE_2_P1_BOOLEAN_XOR.md) auf 68000 und 68060.
 
+Die [P1-Prüfung der FFP-Grenzfälle](STAGE_2_P1_FFP_GRENZFAELLE.md) ist durchgeführt. Die Abnahme bleibt wegen Abweichungen bei Dezimalliteralen und bei `VAL` nahe der Unterlaufgrenze offen. Der Bericht weist die Unterschiede der direkten Bibliotheksproben aus.
+
 | Reihenfolge | Prüfung | Abnahme |
 | --- | --- | --- |
 | 3 | **Speicher und Codeerzeugung.** Tiefe Aufrufketten, Stackwechsel und Rückkehr, Zeigerzugriffe im High Fast RAM und ausgerichtete sowie gezielt falsch ausgerichtete Zugriffe prüfen. Die auf 68000 erreichbaren Assembler-, Runtime- und Trap-Pfade auf zulässige Opcodes prüfen und repräsentative Pfade im Gast ausführen. | Daten und Stack bleiben nach regulärer Rückkehr korrekt. Fehlerfälle liefern die vorgesehene Diagnose. Geprüfte Opcodes und ausgeführte Pfade sind im Protokoll belegbar. |
