@@ -386,6 +386,9 @@ static FLOAT g_1en15, g_1en7, g_1en3, g_1en1, g_05, g_m1;
 // normalizes the value between 1e-5 and 1e7 and returns the exponent
 static SHORT normalizeFloat(FLOAT *value)
 {
+    if (SPTst(*value) == 0)
+        return 0;
+
     SHORT exponent = 0;
 
     DPRINTF("normalizeFloat: SPCmp(g_0, *value)=%d, SPCmp(g_negativeExpThreshold, *value)=%d\n",
@@ -473,9 +476,9 @@ void _astr_ftoa_ext(FLOAT value, UBYTE *buf, BOOL leading_space, BOOL positive_s
 {
     BOOL negative = FALSE;
 
-    if (value < g_0)
+    if (SPTst(value) < 0)
     {
-        value = SPMul(value, g_m1);
+        value = SPAbs(value);
         negative = TRUE;
         DPRINTF("negative.\n");
     }
@@ -496,16 +499,16 @@ void _astr_ftoa_ext(FLOAT value, UBYTE *buf, BOOL leading_space, BOOL positive_s
     exponent = normalizeFloat(&value);
 
     integralPart = SPFix(value);
-    FLOAT remainder = SPSub(SPFlt(integralPart), value);
+    FLOAT remainder = value - SPFlt(integralPart);
     DPRINTF ("integralPart: %ld\n", integralPart);
 
-    remainder *= g_1e9;
+    remainder = SPMul(remainder, g_1e9);
     decimalPart = SPFix(remainder);
     DPRINTF ("decimalPart: %ld\n", decimalPart);
 
     // rounding
     remainder -= SPFlt(decimalPart);
-    if (remainder >= g_05)
+    if (SPCmp(remainder, g_05) >= 0)
     {
         decimalPart = decimalPart + 1;
         if (decimalPart >= 1000000000)
@@ -540,7 +543,7 @@ void _astr_ftoa_ext(FLOAT value, UBYTE *buf, BOOL leading_space, BOOL positive_s
         int width = 9;
 
         // remove trailing zeros
-        while (decimalPart % 10 == 0 && width > 0)
+        while (width > 0 && decimalPart % 10 == 0)
         {
             decimalPart /= 10;
             width--;
@@ -1043,7 +1046,8 @@ FLOAT _str2f_ (UBYTE *str, LONG len, LONG base)
         if (expSign)
             exp = SPMul(g_m1, exp);
         // _debug_puts ("str2f: exp="); _debug_putf(exp); _debug_putnl();
-        f = SPMul(SPPow(exp, fBase), f);
+        FLOAT scale = SPPow(exp, fBase);
+        f = SPMul(scale, f);
     }
 
     //_debug_puts ("str2f: exponent handled, f="); _debug_putf(f); _debug_putnl();
@@ -1087,25 +1091,32 @@ void *memset (void *dst, register int c, register int n)
 #pragma GCC pop_options
 #endif
 
+// Keep calls to mathffp and mathtrans separate: both NDK inlines use A6.
+static FLOAT powerOfTen(LONG exponent)
+{
+    FLOAT power = SPFlt(exponent);
+    return SPPow(power, g_10);
+}
+
 void _astr_init(void)
 {
+    g_10    = SPFlt(10);
     g_positiveExpThreshold = SPFlt(10000000l);
     g_negativeExpThreshold = SPDiv(SPFlt(100000l), SPFlt(1));
-    g_1e16  = SPPow(SPFlt( 16), SPFlt(10));
-    g_1e9   = SPPow(SPFlt(  9), SPFlt(10));
-    g_1e8   = SPPow(SPFlt(  8), SPFlt(10));
-    g_1e4   = SPPow(SPFlt(  4), SPFlt(10));
-    g_1e2   = SPPow(SPFlt(  2), SPFlt(10));
-    g_1e1   = SPPow(SPFlt(  1), SPFlt(10));
-    g_10    = SPFlt(10);
+    g_1e16  = powerOfTen(16);
+    g_1e9   = SPFlt(1000000000L);
+    g_1e8   = powerOfTen(8);
+    g_1e4   = powerOfTen(4);
+    g_1e2   = powerOfTen(2);
+    g_1e1   = powerOfTen(1);
     g_1     = SPFlt(1);
     g_0     = SPFlt(0);
     g_m1    = SPFlt(-1);
 
-    g_1en15 = SPPow(SPFlt(-15), SPFlt(10));
-    g_1en7  = SPPow(SPFlt( -7), SPFlt(10));
-    g_1en3  = SPPow(SPFlt( -3), SPFlt(10));
-    g_1en1  = SPPow(SPFlt( -1), SPFlt(10));
+    g_1en15 = powerOfTen(-15);
+    g_1en7  = powerOfTen(-7);
+    g_1en3  = powerOfTen(-3);
+    g_1en1  = powerOfTen(-1);
 
     g_05    = SPDiv(SPFlt(2), SPFlt(1));
 }

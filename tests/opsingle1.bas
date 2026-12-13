@@ -4,6 +4,7 @@ c = 3.14e-2
 d = 3! : e = 7!
 
 CONST AS SINGLE bc = 3.14e+2
+CONST AS SINGLE multiplicationTolerance = 1.0 / 16384.0
 
 ' PRINT "a ="; a
 ' PRINT "b ="; b
@@ -16,7 +17,8 @@ CONST AS SINGLE bc = 3.14e+2
 ASSERT (a  +  b)         =    317.14
 ASSERT (a  +  c)         =     3.1714
 ASSERT (a  -  b)         =  -310.86
-ASSERT (a  *  b)         =   985.96
+' Allow one FFP step at this magnitude for multiplication of rounded operands.
+ASSERT ABS(a * b - 985.96) <= multiplicationTolerance
 
 ' TRACE "b=";b;", a=";a;" -> b/a=";b/a;" -> CINT=";CINT(b/a)
 
@@ -38,8 +40,8 @@ ASSERT (      a  +  3.14e-2)   =  3.1714
 ASSERT (   3.14  +        c)   =  3.1714
 ASSERT (      a  -  3.14e+2)   = -310.86
 ASSERT (   3.14  -        b)   = -310.86
-ASSERT (      a  *  3.14e+2)   =  985.96
-ASSERT (   3.14  *        b)   =  985.96
+ASSERT ABS(a  *  3.14e+2 - 985.96) <= multiplicationTolerance
+ASSERT ABS(3.14  *        b - 985.96) <= multiplicationTolerance
 ASSERT CINT(3.14e+2  /        a)   =  100.00
 ASSERT CINT(      b  /     3.14)   =  100.00
 ASSERT INT((e  / 3!)*1000.0) =   2333

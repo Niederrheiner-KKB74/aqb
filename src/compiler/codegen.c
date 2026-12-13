@@ -1457,8 +1457,7 @@ void CG_transBinOp (AS_instrList code, S_pos pos, CG_frame frame, CG_binOp o, CG
                                     break;
                                 }
                                 case Ty_single:
-                                    CG_loadVal (code, pos, frame, left);
-                                    emitRegCall (code, pos, "_MathBase", LVOSPSub, CG_RAL(left->u.inReg, AS_regs[AS_TEMP_D0], CG_RAL(right->u.inReg, AS_regs[AS_TEMP_D1], NULL)), ty, left);
+                                    emitBinOpJsr (code, pos, frame, "___subsf3", left, right, ty);
                                     break;
                                 default:
                                     assert(FALSE);
@@ -2427,8 +2426,7 @@ void CG_transBinOp (AS_instrList code, S_pos pos, CG_frame frame, CG_binOp o, CG
                                     break;
                                 }
                                 case Ty_single:
-                                    CG_loadVal (code, pos, frame, right);
-                                    emitRegCall (code, pos, "_MathBase", LVOSPSub, CG_RAL(left->u.inReg, AS_regs[AS_TEMP_D0], CG_RAL(right->u.inReg, AS_regs[AS_TEMP_D1], NULL)), ty, left);
+                                    emitBinOpJsr (code, pos, frame, "___subsf3", left, right, ty);
                                     break;
                                 default:
                                     assert(FALSE);
@@ -2453,7 +2451,7 @@ void CG_transBinOp (AS_instrList code, S_pos pos, CG_frame frame, CG_binOp o, CG
                                     AS_instrListAppend (code, AS_Instr (pos, AS_SUB_Dn_Dn, w, right->u.inReg, left->u.inReg)); // sub.x right, left
                                     break;
                                 case Ty_single:
-                                    emitRegCall (code, pos, "_MathBase", LVOSPSub, CG_RAL(left->u.inReg, AS_regs[AS_TEMP_D0], CG_RAL(right->u.inReg, AS_regs[AS_TEMP_D1], NULL)), ty, left);
+                                    emitBinOpJsr (code, pos, frame, "___subsf3", left, right, ty);
                                     break;
 
                                 default:

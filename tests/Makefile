@@ -12,7 +12,7 @@ SRCS = cond1.bas cond2.bas cond3.bas cond4.bas cond5.bas cond6.bas \
 		loop9.bas loop10.bas loop11.bas loop12.bas loop13.bas loop14.bas loop15.bas \
 	    opbool1.bas opbool2.bas \
 		opbyte.bas opint.bas oplong.bas \
-		opsingle1.bas opsingle2.bas \
+		opsingle1.bas opsingle2.bas ffp_regression.bas \
 		opubyte.bas opuint.bas opulong.bas \
 	    oop1.bas oop2.bas oop3.bas oop4.bas oop5.bas oop6.bas oop7.bas oop8.bas oop9.bas \
 		oop10.bas oop11.bas oop12.bas oop13.bas oop14.bas oop15.bas oop16.bas oop17.bas \
