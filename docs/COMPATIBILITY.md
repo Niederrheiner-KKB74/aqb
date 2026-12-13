@@ -2,9 +2,11 @@
 
 ## Zielplattformen und bisherige Nachweise
 
-Primäres Ziel der Validierung ist AmigaOS 3.2 auf einem 68060 unter WinUAE. Die sekundäre Matrix umfasst AmigaOS 3.1, 68000, 68020, 68030, 68040 sowie OCS, ECS, AGA und RTG, soweit die jeweilige Rechnerkonfiguration sie anbietet. Der Ausgangsstand nennt im `CHANGELOG.md` AmigaOS 3.1 (V39). Die Cross-Toolchain-Konfiguration zielt auf 68000. Eine Compiler-Option und ein Dateiformat bestätigen für sich allein keine erfolgreiche Ausführung auf einer CPU oder einem Betriebssystem.
+Primäres Ziel der Validierung ist AmigaOS 3.2 auf einem 68060 unter WinUAE. Die sekundäre Matrix umfasst AmigaOS 3.1, 68000, 68010, 68020, 68030, 68040 sowie OCS, ECS, AGA und RTG, soweit die jeweilige Rechnerkonfiguration sie anbietet. Der Ausgangsstand nennt im `CHANGELOG.md` AmigaOS 3.1 (V39). Die Cross-Toolchain-Konfiguration zielt auf 68000. Eine Compiler-Option und ein Dateiformat bestätigen für sich allein keine erfolgreiche Ausführung auf einer CPU oder einem Betriebssystem.
 
 Die Build-Prüfung steht im [Protokoll von Stage 1a](stages/STAGE_1A.md). Für AmigaOS 3.2 und 68060 unter WinUAE liegen Nachweise für [Starts und BASIC-Lauf](stages/STAGE_1B.md), [Debugger mit aktiven Caches](stages/STAGE_1B_F10.md) sowie [FFP, AGA und Geräte](stages/STAGE_1B_RUNTIME.md) vor. Die [sekundäre WinUAE-Matrix](stages/STAGE_1B_MATRIX.md) umfasst AmigaOS 3.1 mit 68000, 68010, 68020, 68030 und 68040 sowie OCS, ECS, AGA und Picasso96 mit acht und 16 Bit.
+
+Stage 1b ist für die dokumentierte WinUAE-Matrix abgeschlossen. Der Abschlussbericht enthält die geprüften Konfigurationen, die Korrekturen und die ausstehenden Prüfungen. [Stage-1b-Abschlussbericht](stages/STAGE_1B_ABSCHLUSS.md)
 
 ## Nachgewiesene Fehler
 
@@ -27,8 +29,6 @@ Die sekundäre Matrix reproduzierte drei FFP-Assertionsfehler unter AmigaOS 3.1 
 | FFP und FPU | `SINGLE` verwendet im Amiga-Runtime-Pfad FFP. `amath.c` und `astr.c` nutzen MathFFP/MathTrans für Rechenoperationen und Konvertierungen. Ob sämtliche ausgeführten Kombinationen ohne FPU funktionieren, ist mit der tatsächlich verwendeten Bibliotheks- und CPU-Konfiguration zu prüfen. |
 | RTG | `ui_amiga.c` entscheidet anhand von Schrift, Bitmap-Tiefe und Chip-RAM-Merkmalen zwischen Darstellungswegen. Die Heuristik sowie Refresh, Scrollen und Fenstergrößenwechsel auf klassischen und RTG-Screens prüfen. Eine funktionierende IDE auf einem RTG-Screen bestätigt die DMA- und Bitmap-Routinen anderer Module noch nicht. |
 
-## Offene Untersuchungen für Stage 1b
+## Offene Prüfungen nach Stage 1b
 
-- Je ein dokumentierter CLI- und Workbench-Start, BASIC-Lauf und Runtime-Fehler unter AmigaOS 3.2/68060. Danach die sekundäre Matrix abdecken.
-- Cache an/aus, High Fast RAM und Ablauf im Debugger mit Trap, Breakpoint, Fortsetzen und Abbruch vergleichen. Die vollständigen Exception-Frame-Varianten und der Opcode-Bestand aller Pfade wurden nicht untersucht.
-- Grafik-, Animations-, Sound-, IFF-, Gadget- und Gerätefälle auf repräsentativen OCS/ECS/AGA- und RTG-Konfigurationen ausführen. FFP-Grenzfälle und Varianten ohne FPU gesondert prüfen.
+Ausstehend sind erweiterte Debugger-, Cache- und Exception-Tests, weitere Workbench-, Grafik-, Geräte- und FFP-Fälle sowie die Überprüfung auf echter Hardware. Die Einzelprüfungen und Grenzen der bisherigen Nachweise stehen im [Stage-1b-Abschlussbericht](stages/STAGE_1B_ABSCHLUSS.md#offene-prüfungen).
