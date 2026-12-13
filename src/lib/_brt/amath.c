@@ -10,7 +10,7 @@
 #include <clib/mathtrans_protos.h>
 #include <inline/mathtrans.h>
 
-static FLOAT g_one_half, g_zero, g_65535, g_100;
+static FLOAT g_one, g_one_half, g_zero, g_65535, g_100;
 
 /*
  * ___mulsi3
@@ -411,14 +411,32 @@ FLOAT __aqb_or_single(FLOAT af, FLOAT bf)
 
 FLOAT __pow_single(FLOAT base, FLOAT exp)
 {
-    FLOAT result = SPPow(exp, base);
-    if (SPTst(base) < 0 && SPTst(result) > 0)
+    union { FLOAT value; uint32_t bits; } encodedExp = { .value = exp };
+
+    // An FFP exponent byte below 96 keeps SPFix within the signed LONG range.
+    if ((encodedExp.bits & 0x7f) < 96)
     {
         LONG exponent = SPFix(exp);
-        if (exponent % 2 != 0 && SPCmp(exp, SPFlt(exponent)) == 0)
-            result = SPNeg(result);
+        if (SPCmp(exp, SPFlt(exponent)) == 0 &&
+            (exponent >= 0 || SPTst(base) != 0))
+        {
+            ULONG power = exponent < 0 ? -exponent : exponent;
+            FLOAT result = g_one;
+            if (exponent < 0)
+                base = SPDiv(base, g_one);
+
+            while (power)
+            {
+                if (power & 1)
+                    result = SPMul(result, base);
+                power >>= 1;
+                if (power)
+                    base = SPMul(base, base);
+            }
+            return result;
+        }
     }
-    return result;
+    return SPPow(exp, base);
 }
 
 // gcc FLOAT -> FFP support
@@ -594,7 +612,7 @@ void _amath_init(void)
     g_65535     = SPFlt(65535);
     g_lastRnd   = RND_(g_65535);
     g_rangeSeed = INITIAL_RND_SEED;
-    //g_one       = SPFlt(1);
+    g_one       = SPFlt(1);
     //g_negone    = SPFlt(-1);
 }
 

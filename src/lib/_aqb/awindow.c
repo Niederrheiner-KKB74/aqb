@@ -47,6 +47,7 @@ static struct IOStdReq   g_ioreq; // console.device is used to convert RAWKEY co
 static BOOL              g_console_device_opened=FALSE;
 static struct InputEvent g_ievent;
 static BPTR              g_stdout, g_stdin;
+static struct Library   *g_picasso_base;
 
 static struct NewWindow g_nw =
 {
@@ -451,6 +452,11 @@ void _awindow_shutdown(void)
 #endif
         CloseDevice((struct IORequest *)&g_ioreq);
     }
+    if (g_picasso_base)
+    {
+        CloseLibrary(g_picasso_base);
+        g_picasso_base = NULL;
+    }
 #ifdef ENABLE_DEBUG
     DPRINTF("_awindow_shutdown ... finished\n");
     //Delay (100);
@@ -601,9 +607,115 @@ void PSET(BOOL s, short x, short y, short color)
         SetAPen(_g_cur_rp, fgPen);
 }
 
+enum
+{
+    P96BMA_RGBFORMAT = 7,
+    P96BMA_ISP96 = 8,
+    P96_R5G6B5PC = 4,
+    P96_R5G5B5PC = 5,
+    P96_R5G6B5 = 10,
+    P96_R5G5B5 = 11,
+    P96_B5G6R5PC = 12,
+    P96_B5G5R5PC = 13
+};
+
+// Picasso96API.library p96GetBitMapAttr uses A0/D0 and returns the result in D0.
+static ULONG picassoBitMapAttr(struct BitMap *bitmap, ULONG attribute)
+{
+    register struct Library *lib asm("a6") = g_picasso_base;
+    register struct BitMap *bm asm("a0") = bitmap;
+    register ULONG value asm("d0") = attribute;
+
+    asm volatile ("jsr %%a6@(-42:W)"
+                  : "+d"(value), "+a"(bm)
+                  : "a"(lib)
+                  : "d1", "a1", "cc", "memory");
+    return value;
+}
+
+// Picasso96API.library p96ReadPixel: RGB in D0 for a high-colour RastPort.
+static ULONG readPicassoPixel(struct RastPort *port, SHORT x, SHORT y)
+{
+    register struct Library *lib asm("a6") = g_picasso_base;
+    register struct RastPort *rastPort asm("a1") = port;
+    register ULONG rgb asm("d0") = (LONG)x;
+    register LONG row asm("d1") = y;
+
+    asm volatile ("jsr %%a6@(-120:W)"
+                  : "+d"(rgb), "+d"(row), "+a"(rastPort)
+                  : "a"(lib)
+                  : "a0", "cc", "memory");
+    return rgb;
+}
+
+static ULONG picassoRGBMask(ULONG format)
+{
+    switch (format)
+    {
+        case P96_R5G6B5PC:
+        case P96_R5G6B5:
+        case P96_B5G6R5PC:
+            return 0xf8fcf8;
+        case P96_R5G5B5PC:
+        case P96_R5G5B5:
+        case P96_B5G5R5PC:
+            return 0xf8f8f8;
+        default:
+            return 0xffffff;
+    }
+}
+
+static SHORT picassoPen(struct ColorMap *colors, ULONG pixel, ULONG mask)
+{
+    ULONG rgb = pixel & mask;
+    UWORD paletteSize = MIN(colors->Count, 256);
+
+    // Check in bitmap precision. If multiple pens have the same encoded
+    // colour, return the lowest index because the pixel retains no pen ID.
+    for (UWORD first = 0; first < paletteSize; first += 16)
+    {
+        ULONG entries[16 * 3];
+        UWORD count = MIN(16, paletteSize - first);
+        GetRGB32(colors, first, count, entries);
+        for (UWORD i = 0; i < count; i++)
+        {
+            ULONG color = ((entries[i * 3] >> 8) & 0xff0000) |
+                          ((entries[i * 3 + 1] >> 16) & 0xff00) |
+                           (entries[i * 3 + 2] >> 24);
+            if ((color & mask) == rgb)
+                return first + i;
+        }
+    }
+
+    ULONG red = ((pixel >> 16) & 0xff) * 0x01010101UL;
+    ULONG green = ((pixel >> 8) & 0xff) * 0x01010101UL;
+    ULONG blue = (pixel & 0xff) * 0x01010101UL;
+    return FindColor(colors, red, green, blue, paletteSize - 1);
+}
+
 SHORT POINT_ (SHORT x, SHORT y)
 {
-    _aqb_get_output (/*needGfx=*/TRUE);
+    enum _aqb_output_type output = _aqb_get_output (/*needGfx=*/TRUE);
+    if (output == _aqb_ot_window && GetBitMapAttr(_g_cur_rp->BitMap, BMA_DEPTH) > 8)
+    {
+        struct ColorMap *colors = _g_cur_win->WScreen->ViewPort.ColorMap;
+        if (!g_picasso_base)
+            g_picasso_base = OpenLibrary((CONST_STRPTR)"Picasso96API.library", 0);
+
+        if (g_picasso_base && colors && colors->Count &&
+            picassoBitMapAttr(_g_cur_rp->BitMap, P96BMA_ISP96))
+        {
+            if (x < 0 || y < 0 || x >= _g_cur_win->Width || y >= _g_cur_win->Height)
+                return -1;
+
+            ULONG rgb = readPicassoPixel(_g_cur_rp, x, y);
+            if (rgb == (ULONG)-1)
+                return -1;
+
+            ULONG format = picassoBitMapAttr(_g_cur_rp->BitMap, P96BMA_RGBFORMAT);
+            return picassoPen(colors, rgb, picassoRGBMask(format));
+        }
+    }
     return ReadPixel (_g_cur_rp, x, y);
 }
 

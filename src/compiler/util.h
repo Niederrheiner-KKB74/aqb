@@ -135,7 +135,7 @@ bool   str2int        (string str, int *i);
  * FFP - Motorola Fast Floating Point format support
  */
 
-uint32_t encode_ffp (float        f);
+uint32_t encode_ffp (double       f);
 float    decode_ffp (uint32_t fl);
 
 void     U_float2str(double v, char *buffer, int buf_len);
