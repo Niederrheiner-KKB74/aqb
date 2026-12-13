@@ -589,10 +589,14 @@ enum
     P96BMA_BYTESPERROW = 4,
     P96BMA_RGBFORMAT = 7,
     P96BMA_ISP96 = 8,
+    P96_R8G8B8 = 2,
+    P96_B8G8R8 = 3,
     P96_R5G6B5PC = 4,
     P96_R5G5B5PC = 5,
     P96_A8R8G8B8 = 6,
     P96_A8B8G8R8 = 7,
+    P96_R8G8B8A8 = 8,
+    P96_B8G8R8A8 = 9,
     P96_R5G6B5 = 10,
     P96_R5G5B5 = 11,
     P96_B5G6R5PC = 12,
@@ -2125,13 +2129,13 @@ void GET (BOOL s1, SHORT x1, SHORT y1, BOOL s2, SHORT x2, SHORT y2, BITMAP_t *bm
         _bitmap_compute_mask (bm);
 }
 
-static struct BitMap *allocPicassoBuffer(ULONG width, ULONG height, ULONG format)
+static struct BitMap *allocPicassoBuffer(ULONG width, ULONG height, ULONG bits, ULONG format)
 {
     register struct Library *lib asm("a6") = g_picasso_base;
     register struct BitMap *friend asm("a0") = NULL;
     register ULONG columns asm("d0") = width;
     register ULONG rows asm("d1") = height;
-    register ULONG depth asm("d2") = 32;
+    register ULONG depth asm("d2") = bits;
     register ULONG flags asm("d3") = P96_BMF_USERPRIVATE;
     register ULONG rgbFormat asm("d7") = format;
 
@@ -2153,24 +2157,27 @@ static void freePicassoBuffer(struct BitMap *bitmap)
                   : "d0", "d1", "a1", "cc", "memory");
 }
 
-// Convert indexed source pixels before the blit. The indexed P96 write path
-// can exchange red and blue in these two alpha-first formats.
-static struct BitMap *picassoPutSource(BITMAP_t *source, struct ColorMap *colors, ULONG format)
+// Convert palette indices before blitting to avoid the indexed P96 write path.
+static struct BitMap *picassoPutSource(BITMAP_t *source, struct ColorMap *colors, ULONG format,
+                                     UWORD x, UWORD y, UWORD width, UWORD height, BOOL rgbXor)
 {
-    struct BitMap *bitmap = allocPicassoBuffer(source->width, source->height, format);
+    UWORD bytesPerPixel = format == P96_R8G8B8 || format == P96_B8G8R8 ? 3 : 4;
+    struct BitMap *bitmap = allocPicassoBuffer(width, height, bytesPerPixel * 8, format);
     if (!bitmap)
         return NULL;
 
     // BMF_USERPRIVATE keeps this temporary bitmap in directly accessible RAM.
     UBYTE *memory = (UBYTE *)picassoBitMapAttr(bitmap, P96BMA_MEMORY);
     ULONG pitch = picassoBitMapAttr(bitmap, P96BMA_BYTESPERROW);
-    if (!memory || pitch < (ULONG)source->width * 4 ||
+    if (!memory || pitch < (ULONG)width * bytesPerPixel ||
         picassoBitMapAttr(bitmap, P96BMA_RGBFORMAT) != format)
     {
         freePicassoBuffer(bitmap);
         return NULL;
     }
 
+    BOOL blueFirst = format == P96_B8G8R8 || format == P96_A8B8G8R8 || format == P96_B8G8R8A8;
+    BOOL alphaLast = format == P96_R8G8B8A8 || format == P96_B8G8R8A8;
     ULONG pixels[256] = {0};
     UWORD paletteSize = MIN(colors->Count, 1U << source->bm.Depth);
     for (UWORD first = 0; first < paletteSize; first += 16)
@@ -2181,29 +2188,49 @@ static struct BitMap *picassoPutSource(BITMAP_t *source, struct ColorMap *colors
         for (UWORD i = 0; i < count; i++)
         {
             ULONG rgb = paletteRGB(&entries[i * 3]);
-            if (format == P96_A8B8G8R8)
+            if (blueFirst)
                 rgb = ((rgb & 0xff) << 16) | (rgb & 0xff00) | (rgb >> 16);
-            pixels[first + i] = rgb;
+            // XOR with a zero alpha byte preserves the destination alpha.
+            pixels[first + i] = alphaLast ? rgb << 8 : rgb;
         }
     }
 
     ULONG sourcePitch = source->bm.BytesPerRow;
-    for (UWORD row = 0; row < source->height; row++)
+    const UBYTE *mask = rgbXor ? source->mask : NULL;
+    for (UWORD row = 0; row < height; row++)
     {
-        ULONG *dst = (ULONG *)(memory + row * pitch);
+        UBYTE *dst = memory + row * pitch;
+        ULONG sourceOffset = (ULONG)(y + row) * sourcePitch;
+        const UBYTE *maskRow = mask ? mask + sourceOffset : NULL;
         const UBYTE *planes[8];
         for (UWORD plane = 0; plane < source->bm.Depth; plane++)
-            planes[plane] = source->bm.Planes[plane] + row * sourcePitch;
-        for (UWORD column = 0; column < source->width; column++)
+            planes[plane] = source->bm.Planes[plane] + sourceOffset;
+        for (UWORD column = 0; column < width; column++)
         {
-            UBYTE bit = 0x80 >> (column & 7);
-            UBYTE pen = 0;
-            for (UWORD plane = 0; plane < source->bm.Depth; plane++)
+            UWORD sourceX = x + column;
+            UWORD index = sourceX >> 3;
+            UBYTE bit = 0x80 >> (sourceX & 7);
+            ULONG pixel = 0;
+            // A transparent pixel contributes zero to XOR, regardless of pen 0.
+            if (!maskRow || (maskRow[index] & bit))
             {
-                if (planes[plane][column >> 3] & bit)
-                    pen |= 1U << plane;
+                UBYTE pen = 0;
+                for (UWORD plane = 0; plane < source->bm.Depth; plane++)
+                {
+                    if (planes[plane][index] & bit)
+                        pen |= 1U << plane;
+                }
+                pixel = pixels[pen];
             }
-            dst[column] = pixels[pen];
+
+            if (bytesPerPixel == 4)
+                ((ULONG *)dst)[column] = pixel;
+            else
+            {
+                dst[column * 3]     = pixel >> 16;
+                dst[column * 3 + 1] = pixel >> 8;
+                dst[column * 3 + 2] = pixel;
+            }
         }
     }
     return bitmap;
@@ -2247,10 +2274,14 @@ void PUT (BOOL s, SHORT x, SHORT y, BITMAP_t *bm, UBYTE minterm, BOOL s1, SHORT 
     }
 
     ULONG format = picassoWindowFormat(output);
+    BOOL alphaFirst = format == P96_A8R8G8B8 || format == P96_A8B8G8R8;
+    BOOL rgbXor = minterm == 0x60 &&
+                  (alphaFirst || format == P96_R8G8B8 || format == P96_B8G8R8 ||
+                   format == P96_R8G8B8A8 || format == P96_B8G8R8A8);
     struct BitMap *buffer = NULL;
     struct RastPort *source = &bm->rp;
     struct RastPort converted;
-    if (format == P96_A8R8G8B8 || format == P96_A8B8G8R8)
+    if (alphaFirst || rgbXor)
     {
         struct ColorMap *colors = _g_cur_win->WScreen->ViewPort.ColorMap;
         if (colors && colors->Count)
@@ -2259,7 +2290,14 @@ void PUT (BOOL s, SHORT x, SHORT y, BITMAP_t *bm, UBYTE minterm, BOOL s1, SHORT 
                 return;
             w = MIN(w, bm->width - x1);
             h = MIN(h, bm->height - y1);
-            buffer = picassoPutSource(bm, colors, format);
+            if (rgbXor)
+            {
+                buffer = picassoPutSource(bm, colors, format, x1, y1, w, h, TRUE);
+                x1 = y1 = 0;
+            }
+            else
+                buffer = picassoPutSource(bm, colors, format, 0, 0, bm->width, bm->height, FALSE);
+
             if (!buffer)
             {
                 ERROR(AE_BLIT);
@@ -2271,7 +2309,7 @@ void PUT (BOOL s, SHORT x, SHORT y, BITMAP_t *bm, UBYTE minterm, BOOL s1, SHORT 
         }
     }
 
-    if (bm->mask)
+    if (bm->mask && !(rgbXor && buffer))
         BltMaskBitMapRastPort (source->BitMap, x1, y1, _g_cur_rp, x, y, w, h, minterm, bm->mask);
     else
         ClipBlit(source, x1, y1, _g_cur_rp, x, y, w, h, minterm);
