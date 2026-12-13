@@ -15,6 +15,10 @@
 #include <intuition/intuition.h>
 #include <intuition/intuitionbase.h>
 
+#include <libraries/iffparse.h>
+#include <prefs/prefhdr.h>
+#include <prefs/screenmode.h>
+
 #include <proto/console.h>
 #include <pragmas/console_pragmas.h>
 
@@ -26,12 +30,14 @@
 #include <clib/graphics_protos.h>
 #include <clib/console_protos.h>
 #include <clib/utility_protos.h>
+#include <clib/iffparse_protos.h>
 #include <clib/gadtools_protos.h>
 
 #include <inline/exec.h>
 #include <inline/dos.h>
 #include <inline/intuition.h>
 #include <inline/graphics.h>
+#include <inline/iffparse.h>
 #include <inline/asl.h>
 #include <inline/utility.h>
 #include <inline/gadtools.h>
@@ -1523,6 +1529,78 @@ void UI_deinit(void)
 	//Delay(50);
 }
 
+static bool isWorkbenchStartup(void)
+{
+    if (!aqb_wbstart)
+        return FALSE;
+
+    BPTR startupDir = Lock((STRPTR)"SYS:WBStartup", ACCESS_READ);
+    if (!startupDir)
+        return FALSE;
+
+    BPTR programDir = GetProgramDir();
+    bool fromStartup = programDir && SameLock(programDir, startupDir) == LOCK_SAME;
+    UnLock(startupDir);
+    return fromStartup;
+}
+
+static ULONG preferredWorkbenchMode(void)
+{
+    struct Library *IFFParseBase = OpenLibrary((STRPTR)"iffparse.library", 36);
+    if (!IFFParseBase)
+        return INVALID_ID;
+
+    ULONG mode = INVALID_ID;
+    BPTR file = Open((STRPTR)"ENV:Sys/ScreenMode.prefs", MODE_OLDFILE);
+    if (file)
+    {
+        struct IFFHandle *iff = AllocIFF();
+        if (iff)
+        {
+            iff->iff_Stream = file;
+            InitIFFasDOS(iff);
+            if (OpenIFF(iff, IFFF_READ) == 0)
+            {
+                struct ScreenModePrefs prefs;
+                if (StopChunk(iff, ID_PREF, ID_SCRM) == 0 && ParseIFF(iff, IFFPARSE_SCAN) == 0 &&
+                    ReadChunkBytes(iff, &prefs, sizeof(prefs)) == sizeof(prefs))
+                    mode = prefs.smp_DisplayID;
+                CloseIFF(iff);
+            }
+            FreeIFF(iff);
+        }
+        Close(file);
+    }
+    CloseLibrary(IFFParseBase);
+    return mode;
+}
+
+static struct Screen *lockEditorScreen(void)
+{
+    if (isWorkbenchStartup())
+    {
+        ULONG mode = preferredWorkbenchMode();
+        if (mode != INVALID_ID && !ModeNotAvailable(mode))
+        {
+            /* IPrefs needs to close the provisional Workbench screen to apply
+               the saved mode. Never keep a visitor lock while waiting for it. */
+            for (unsigned attempt = 0; attempt < 50; ++attempt)
+            {
+                struct Screen *screen = LockPubScreen((STRPTR)"Workbench");
+                if (screen)
+                {
+                    if (GetVPModeID(&screen->ViewPort) == mode)
+                        return screen;
+                    UnlockPubScreen(NULL, screen);
+                }
+                Delay(5);
+            }
+            LOG_printf(LOG_DEBUG, "WBStartup: timed out waiting for screen mode 0x%08lx\n", mode);
+        }
+    }
+    return LockPubScreen(NULL);
+}
+
 bool UI_init (void)
 {
     LOG_printf (LOG_DEBUG, "UI_init starts.\n");
@@ -1555,7 +1633,7 @@ bool UI_init (void)
 
     strncpy (aqb_help, aqb_home, PATH_MAX);
 
-    struct Screen *sc = LockPubScreen (NULL); // default public screen
+    struct Screen *sc = lockEditorScreen();
     if (!sc)
          cleanexit("Failed to lock default public screen", RETURN_FAIL);
 
@@ -1564,7 +1642,10 @@ bool UI_init (void)
 
 	struct DimensionInfo di;
 	if (!GetDisplayInfoData(NULL, (APTR)&di, sizeof(di), DTAG_DIMS, mid))
-		 cleanexit("Failed to retrieve display info data", RETURN_FAIL);
+	{
+		UnlockPubScreen(NULL, sc);
+		cleanexit("Failed to retrieve display info data", RETURN_FAIL);
+	}
 
 	//printf ("ui: workbench screen size is %d x %d (TxtOScan: (%d / %d) - (%d / %d)\n", (int)sc->Width, (int)sc->Height,
 	//        (int)di.TxtOScan.MinX, (int)di.TxtOScan.MinY, (int)di.TxtOScan.MaxX, (int)di.TxtOScan.MaxY);
@@ -1580,6 +1661,7 @@ bool UI_init (void)
 
     // open a full screen window
     if (!(g_win = OpenWindowTags(NULL,
+                                 WA_PubScreen,     sc,
                                  WA_Top,           sc->BarHeight+1,
                                  WA_Width,         visWidth,
                                  WA_Height,        visHeight-sc->BarHeight-1,
@@ -1598,7 +1680,10 @@ bool UI_init (void)
                                  WA_MaxWidth,      visWidth,
                                  WA_MaxHeight,     visHeight,
                                  WA_NewLookMenus,  TRUE)))
-         cleanexit("Can't open window", RETURN_FAIL);
+    {
+        UnlockPubScreen(NULL, sc);
+        cleanexit("Can't open window", RETURN_FAIL);
+    }
 
     LOG_printf (LOG_DEBUG, "UI_init window opened.\n");
 
