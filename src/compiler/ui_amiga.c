@@ -200,13 +200,12 @@ static void cleanexit (char *s, uint32_t n)
 }
 
 #define _createGadgetTags(kind, prev, x, y, w, h, txt, id, flags, ___tagList, ...) \
-    ({_sfdc_vararg _tags[] = { ___tagList, __VA_ARGS__ }; _createGadgetTagList((kind), (prev), (x), (y), (w), (h), (txt), (id), (flags), (const struct TagItem *) _tags); })
+    ({ULONG _tags[] = { ___tagList, __VA_ARGS__ }; _createGadgetTagList((kind), (prev), (x), (y), (w), (h), (txt), (id), (flags), (const struct TagItem *) _tags); })
 
 
 static struct Gadget *_createGadgetTagList (ULONG kind, struct Gadget *prev, WORD x, WORD y, WORD w, WORD h,
                                             char *txt, UWORD id, ULONG flags, const struct TagItem *tags)
 {
-    //_sfdc_vararg tags[] = { ___tagList, __VA_ARGS__ };
     //OpenScreenTagList((___newScreen), (const struct TagItem *) _tags); }
 
     struct NewGadget ng;

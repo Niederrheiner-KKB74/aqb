@@ -86,8 +86,8 @@ CONVERSION_PATTERNS = [
      (re.compile(r'^\s+(?P<mn>[a-zA-Z][a-zA-Z.]+)\s+(?P<label>[a-zA-Z0-9_\.]+),(?P<r1>[ad0-7]+)$'), '\t\g<mn>\t\g<label>, \g<r1>'),
      # move.l d0,_SysBase
      (re.compile(r'^\s+(?P<mn>[a-zA-Z][a-zA-Z.]+)\s+(?P<r1>[ad0-7]+),(?P<label>[a-zA-Z0-9_\.]+)$'), '\t\g<mn>\t\g<r1>, \g<label>'),
-     # jsr a6@(-0x270:W)
-     (re.compile(r'^\s+(?P<mn>[a-zA-Z][a-zA-Z.]+)\s+(?P<r0>[ad0-7sp]+)@\((?P<off>[+\-0-9xa-fA-F]+):(?P<w>[wlWL])\)$'), '\t\g<mn>\t\g<off>(\g<r0>)HEXHEX'),
+     # jsr a6@(-0x270:W) or jsr %a6@(-30:W)
+     (re.compile(r'^\s+(?P<mn>[a-zA-Z][a-zA-Z.]+)\s+%?(?P<r0>[ad0-7sp]+)@\((?P<off>[+\-0-9xa-fA-F]+):(?P<w>[wlWL])\)$'), '\t\g<mn>\t\g<off>(\g<r0>)HEXHEX'),
      # jmp %pc@(2,d0:w)
      (re.compile(r'^\s+(?P<mn>[a-zA-Z][a-zA-Z.]+)\s+%pc@\((?P<off>[+\-0-9xa-fA-F]+),(?P<r0>[ad0-7sp]+):(?P<w>[wlWL])\)$'), '\t\g<mn>\t\g<off>(pc, \g<r0>)'),
      # move.l (sp)+,d2
@@ -143,6 +143,8 @@ with open (asmfn, 'r') as asmf:
     for line in asmf:
 
         l = line.rstrip()
+        if not l:
+            continue
 
         # FIXME: crude local label transformation
         l = re.sub(r"\.LC([0-9]+)", r"_gccLC\1", l)
