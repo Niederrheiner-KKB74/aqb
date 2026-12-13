@@ -26,5 +26,5 @@ stub.c: IntuiSupport.bas
 	$(CC_AMIGAOS) -S $(CFLAGS_AMIGAOS) -I../_aqb $< -o $@
 
 clean:
-	rm -f *.o IntuiSupport.a *.sym *.asm aqb.log
+	rm -f *.o IntuiSupport.a *.sym *.asm aqb.log stub.c
 

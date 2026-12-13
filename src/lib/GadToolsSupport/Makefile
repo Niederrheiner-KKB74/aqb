@@ -26,5 +26,5 @@ stub.c: GadToolsSupport.bas
 	$(CC_AMIGAOS) -S $(CFLAGS_AMIGAOS) -I../_aqb $< -o $@
 
 clean:
-	rm -f *.o GadToolsSupport.a *.sym *.asm aqb.log
+	rm -f *.o GadToolsSupport.a *.sym *.asm aqb.log stub.c
 

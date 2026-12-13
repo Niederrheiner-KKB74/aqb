@@ -1,13 +1,14 @@
 include ../../../config.mk
 
 .PHONY: clean all
+.DELETE_ON_ERROR:
 
 .PRECIOUS:	%.s
 
 all: minbrt.asm minbrt.o prolog.o
 
 %.s: %.c
-	$(CC_AMIGAOS) -S -Wall -Werror -march=68000 -mcpu=68000 $< -o $@
+	$(CC_AMIGAOS) -S -Wall -Werror -march=68000 -mcpu=68000 $(CPPFLAGS_AMIGAOS) $< -o $@
 
 %.o: %.s
 	$(AS_AMIGAOS) $< -o $@
