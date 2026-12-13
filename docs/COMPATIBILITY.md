@@ -8,7 +8,7 @@ Die Build-Prüfung steht im [Protokoll von Stage 1a](stages/STAGE_1A.md). Für A
 
 ## Nachgewiesene Fehler
 
-Für AmigaOS 3.2 und 68060 wurde in Stage 1a kein Ausführungsfehler reproduziert. Das Versionsfeld des ursprünglichen Distributionsskripts weicht nachweislich von der Compilerversion ab. Build- und CLI-Befunde stehen im [Stage-Protokoll](stages/STAGE_1A.md). Die FFP-Laufzeitprüfung in Stage 1b reproduzierte Fehler bei der negativen Potenz, der Dezimalausgabe und der Subtraktion benachbarter Werte. [FFP-Nachweise](stages/STAGE_1B_RUNTIME.md)
+Für AmigaOS 3.2 und 68060 wurde in Stage 1a kein Ausführungsfehler reproduziert. Das Versionsfeld des ursprünglichen Distributionsskripts weicht nachweislich von der Compilerversion ab. Build- und CLI-Befunde stehen im [Stage-Protokoll](stages/STAGE_1A.md). Die FFP-Laufzeitprüfung in Stage 1b reproduzierte Fehler bei der negativen Potenz, der Dezimalausgabe und der Subtraktion benachbarter Werte. Die drei Fälle wurden in AQB korrigiert und auf demselben 68060-Profil erfolgreich erneut geprüft. [FFP-Korrektur und Wiederholungsprüfung](stages/STAGE_1B_FFP.md)
 
 ## Potenzielle Risiken aus der statischen Prüfung
 

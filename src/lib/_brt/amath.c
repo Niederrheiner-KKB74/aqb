@@ -411,17 +411,14 @@ FLOAT __aqb_or_single(FLOAT af, FLOAT bf)
 
 FLOAT __pow_single(FLOAT base, FLOAT exp)
 {
-    FLOAT z = SPPow(exp, base);
-
-    LONG e = SPFix(exp);
-    if ((e % 2)==1)
+    FLOAT result = SPPow(exp, base);
+    if (SPTst(base) < 0 && SPTst(result) > 0)
     {
-        if (SPTst(base)<0)
-            z = SPNeg(z);
+        LONG exponent = SPFix(exp);
+        if (exponent % 2 != 0 && SPCmp(exp, SPFlt(exponent)) == 0)
+            result = SPNeg(result);
     }
-    //DPRINTF ("amath: pow(): e=%ld\n", e);
-
-    return z;
+    return result;
 }
 
 // gcc FLOAT -> FFP support
@@ -453,6 +450,48 @@ FLOAT __addsf3(FLOAT a, FLOAT b)
 
 FLOAT __subsf3(FLOAT a, FLOAT b)
 {
+    union { FLOAT value; uint32_t bits; } left = { .value = a }, right = { .value = b }, result;
+
+    // Keep the low mantissa bit when nearby, same-sign operands cancel.
+    // MathFFP can discard that bit before normalizing the difference.
+    if ((left.bits & right.bits & 0x80000000u) && !((left.bits ^ right.bits) & 0x80))
+    {
+        int leftExp = left.bits & 0x7f;
+        int rightExp = right.bits & 0x7f;
+        int gap = leftExp - rightExp;
+        if (gap >= -1 && gap <= 1)
+        {
+            int32_t leftMantissa = left.bits >> 8;
+            int32_t rightMantissa = right.bits >> 8;
+            if (gap > 0)
+                leftMantissa <<= 1;
+            else if (gap < 0)
+                rightMantissa <<= 1;
+
+            int32_t difference = leftMantissa - rightMantissa;
+            if (!difference)
+            {
+                result.bits = 0;
+                return result.value;
+            }
+
+            uint32_t magnitude = difference < 0 ? -difference : difference;
+            if (magnitude < 0x1000000)
+            {
+                int exponent = gap > 0 ? rightExp : leftExp;
+                while (magnitude < 0x800000 && exponent > 0)
+                {
+                    magnitude <<= 1;
+                    exponent--;
+                }
+
+                uint32_t sign = (left.bits & 0x80) ^ (difference < 0 ? 0x80 : 0);
+                result.bits = exponent > 0 ? (magnitude << 8) | sign | exponent : 0;
+                return result.value;
+            }
+        }
+    }
+
     return SPSub(b, a);
 }
 

@@ -2,6 +2,8 @@
 
 Am 13. Dezember 2026 bestanden die ausgewählten AGA-, Timer-, Audio- und DOS-Tests unter WinUAE. Die FFP-Prüfung bestätigte das Speicherformat und einen Teil der Rechenfälle. Sie reproduzierte Fehler bei der negativen Potenz, der Dezimalausgabe und der Subtraktion zweier benachbarter FFP-Werte.
 
+Die FFP-Befunde unten beschreiben den Ausgangsstand. Die Korrekturen und der erfolgreiche Gastlauf stehen im [FFP-Korrekturprotokoll](STAGE_1B_FFP.md).
+
 ## Testumgebung
 
 - WinUAE `6.0.0`, A4000-Profil mit AGA, 68060 Rev. 6, 68060-MMU, 2 MiB Chip RAM und 32 MiB Zorro-III-Fast-RAM ab `0x40000000`. Eine BASIC-Variable lag bei `0x40469B06`.
