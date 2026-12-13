@@ -144,6 +144,7 @@ typedef struct
 {
     uint32_t addr;
     uint16_t code;
+    IDE_line line;
 } bpCode_t;
 
 #define MAX_NUM_BREAKPOINTS 10
@@ -153,6 +154,16 @@ static bpCode_t *g_stepBreakpoint;
 
 #define OPCODE_ILLEGAL 0x4afc
 #define OPCODE_TRAP1   0x4e41
+
+static bpCode_t *_findBreakpoint(uint32_t addr)
+{
+    for (uint16_t i=0; i<MAX_NUM_BREAKPOINTS; i++)
+    {
+        if (g_bpCodes[i].addr && g_bpCodes[i].addr == addr)
+            return &g_bpCodes[i];
+    }
+    return NULL;
+}
 
 // Usage:
 //     _hexdump(addr, len, perLine);
@@ -712,7 +723,7 @@ static bool _launch_process (DEBUG_env env, char *binfn, char *arg1, bool dbg)
                 {
                     LOG_printf (LOG_DEBUG, "DEBUG _launch_process: looking for source line #%d, n->offset=0x%08lx n->line=%d\n", linenum, n->offset, n->line);
 
-                    if (n->line == linenum)
+                    if (n->line == linenum && !_findBreakpoint(n->offset))
                     {
                         LOG_printf (LOG_DEBUG, "DEBUG _launch_process: found source line #%d, n->offset=0x%08lx n->line=%d\n", linenum, n->offset, n->line);
                         uint16_t *ptr = (uint16_t *) n->offset; //sl->first->seg->mem;
@@ -723,6 +734,7 @@ static bool _launch_process (DEBUG_env env, char *binfn, char *arg1, bool dbg)
                                 LOG_printf (LOG_DEBUG, "DEBUG _launch_process: injecting breakpoint #%d at 0x%08lx: 0x%04lx->0x%04lx\n", i, ptr, *ptr, OPCODE_ILLEGAL);
                                 g_bpCodes[i].addr = n->offset;
                                 g_bpCodes[i].code = *ptr;
+                                g_bpCodes[i].line = line;
                                 *ptr = OPCODE_ILLEGAL;
                                 break;
                             }
@@ -1150,6 +1162,32 @@ static BOOL is_whitespace(char c)
     return c<=32;
 }
 
+static void _removeActiveBreakpoint(void)
+{
+    bpCode_t *hit = g_trapCode == 4 ? _findBreakpoint(g_dbgPC) : NULL;
+    if (!hit)
+    {
+        IDE_cprintf(g_ide, "No active editor breakpoint to remove.\n\n");
+        return;
+    }
+
+    IDE_line line = hit->line;
+    for (uint16_t i=0; i<MAX_NUM_BREAKPOINTS; i++)
+    {
+        bpCode_t *bp = &g_bpCodes[i];
+        if (bp->line != line)
+            continue;
+
+        *(UWORD *)bp->addr = bp->code;
+        if (g_stepBreakpoint == bp)
+            g_stepBreakpoint = NULL;
+        memset(bp, 0, sizeof(*bp));
+    }
+    CacheClearU();
+    IDE_clearBreakpoint(g_ide, line);
+    IDE_cprintf(g_ide, "Editor breakpoint removed.\n\n");
+}
+
 static void _debug(struct DebugMsg *msg)
 {
     LOG_printf (LOG_DEBUG, "_debug: starts... g_dbgEnv.state=%d, g_trapCode=%d\n", g_dbgEnv.state, g_trapCode);
@@ -1354,6 +1392,12 @@ static void _debug(struct DebugMsg *msg)
             break;
         }
 
+        if (key == KEY_F9)
+        {
+            _removeActiveBreakpoint();
+            continue;
+        }
+
         bool step = (key == KEY_F10) || (cmd[0] == 's');
         if (step || (key == KEY_F5) || (cmd[0] == 'c'))
         {
@@ -1362,16 +1406,12 @@ static void _debug(struct DebugMsg *msg)
             if (!g_stepBreakpoint && ((g_trapCode == 4) || (step && (g_trapCode == 9))))
             {
                 // Trace can stop just before another armed breakpoint.
-                for (uint16_t i=0; i<MAX_NUM_BREAKPOINTS; i++)
+                bpCode_t *bp = _findBreakpoint(g_dbgPC);
+                if (bp)
                 {
-                    bpCode_t *bp = &g_bpCodes[i];
-                    if (bp->addr && (bp->addr == g_dbgPC))
-                    {
-                        *(UWORD *)bp->addr = bp->code;
-                        CacheClearU();
-                        g_stepBreakpoint = bp;
-                        break;
-                    }
+                    *(UWORD *)bp->addr = bp->code;
+                    CacheClearU();
+                    g_stepBreakpoint = bp;
                 }
             }
             if (step || g_stepBreakpoint)
@@ -1443,6 +1483,7 @@ static void _debug(struct DebugMsg *msg)
         IDE_cprintf (g_ide, "h        - this help text\n");
         IDE_cprintf (g_ide, "m <addr> - memory dump\n");
         IDE_cprintf (g_ide, "r        - register dump\n");
+        IDE_cprintf (g_ide, "F9       - remove active editor breakpoint\n");
         IDE_cprintf (g_ide, "s or F10 - step\n");
         IDE_cprintf (g_ide, "U/D      - stack move up/down\n");
         IDE_cprintf (g_ide, "v        - variables\n");

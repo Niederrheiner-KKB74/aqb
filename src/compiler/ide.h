@@ -117,6 +117,7 @@ void        IDE_open             (string sourcefn);
 
 void        IDE_gotoLine         (IDE_instance ed, uint16_t line, uint16_t col, bool hilight);
 void        IDE_clearHilight     (IDE_instance ed);
+void        IDE_clearBreakpoint  (IDE_instance ed, IDE_line line);
 
 /*
  * console view (simple terminal emulation)

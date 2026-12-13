@@ -1281,6 +1281,13 @@ void IDE_clearHilight (IDE_instance ed)
     _repaint(ed);
 }
 
+void IDE_clearBreakpoint (IDE_instance ed, IDE_line line)
+{
+    line->bp = FALSE;
+    line->up2date = FALSE;
+    _repaint(ed);
+}
+
 static void _line2buf (IDE_instance ed, IDE_line l)
 {
     if (l->folded)
