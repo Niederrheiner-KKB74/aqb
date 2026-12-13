@@ -583,40 +583,21 @@ void LINE(BOOL s1, short x1, short y1, BOOL s2, short x2, short y2, short c, sho
         SetAPen(_g_cur_rp, fgPen);
 }
 
-void PSET(BOOL s, short x, short y, short color)
-{
-    _aqb_get_output (/*needGfx=*/TRUE);
-    BYTE fgPen=_g_cur_rp->FgPen;
-
-    if (s)
-    {
-        x += _g_cur_rp->cp_x;
-        y += _g_cur_rp->cp_y;
-    }
-    // if (flags & AW_PSET_RESET)
-    //    SetAPen(_g_cur_rp, _g_cur_rp->BgPen);
-    if (color >= 0)
-        SetAPen(_g_cur_rp, color);
-
-    Move (_g_cur_rp, x, y);
-    WritePixel(_g_cur_rp, x, y);
-
-    //if ( (flags & AW_PSET_RESET) || color >=0 )
-    //    SetAPen(_g_cur_rp, fgPen);
-    if ( color >=0 )
-        SetAPen(_g_cur_rp, fgPen);
-}
-
 enum
 {
+    P96BMA_MEMORY = 3,
+    P96BMA_BYTESPERROW = 4,
     P96BMA_RGBFORMAT = 7,
     P96BMA_ISP96 = 8,
     P96_R5G6B5PC = 4,
     P96_R5G5B5PC = 5,
+    P96_A8R8G8B8 = 6,
+    P96_A8B8G8R8 = 7,
     P96_R5G6B5 = 10,
     P96_R5G5B5 = 11,
     P96_B5G6R5PC = 12,
-    P96_B5G5R5PC = 13
+    P96_B5G5R5PC = 13,
+    P96_BMF_USERPRIVATE = 0x8000
 };
 
 // Picasso96API.library p96GetBitMapAttr uses A0/D0 and returns the result in D0.
@@ -631,6 +612,79 @@ static ULONG picassoBitMapAttr(struct BitMap *bitmap, ULONG attribute)
                   : "a"(lib)
                   : "d1", "a1", "cc", "memory");
     return value;
+}
+
+static ULONG picassoWindowFormat(enum _aqb_output_type output)
+{
+    if (output != _aqb_ot_window || GetBitMapAttr(_g_cur_rp->BitMap, BMA_DEPTH) <= 8)
+        return 0;
+
+    if (!g_picasso_base)
+        g_picasso_base = OpenLibrary((CONST_STRPTR)"Picasso96API.library", 0);
+
+    if (!g_picasso_base || !picassoBitMapAttr(_g_cur_rp->BitMap, P96BMA_ISP96))
+        return 0;
+
+    return picassoBitMapAttr(_g_cur_rp->BitMap, P96BMA_RGBFORMAT);
+}
+
+static ULONG paletteRGB(const ULONG *entry)
+{
+    return ((entry[0] >> 8) & 0xff0000) |
+           ((entry[1] >> 16) & 0xff00) |
+            (entry[2] >> 24);
+}
+
+// p96WritePixel accepts RGB independently of the destination bitmap format.
+static void writePicassoPixel(struct RastPort *port, SHORT x, SHORT y, ULONG rgb)
+{
+    register struct Library *lib asm("a6") = g_picasso_base;
+    register struct RastPort *rastPort asm("a1") = port;
+    register LONG column asm("d0") = x;
+    register LONG row asm("d1") = y;
+    register ULONG color asm("d2") = rgb;
+
+    asm volatile ("jsr %%a6@(-114:W)"
+                  : "+d"(column), "+d"(row), "+d"(color), "+a"(rastPort)
+                  : "a"(lib)
+                  : "a0", "cc", "memory");
+}
+
+void PSET(BOOL s, short x, short y, short color)
+{
+    enum _aqb_output_type output = _aqb_get_output (/*needGfx=*/TRUE);
+    UBYTE fgPen = _g_cur_rp->FgPen;
+
+    if (s)
+    {
+        x += _g_cur_rp->cp_x;
+        y += _g_cur_rp->cp_y;
+    }
+
+    if (color >= 0)
+        SetAPen(_g_cur_rp, color);
+
+    Move(_g_cur_rp, x, y);
+    ULONG format = picassoWindowFormat(output);
+    if ((format == P96_A8R8G8B8 || format == P96_A8B8G8R8) &&
+        !(_g_cur_rp->DrawMode & COMPLEMENT))
+    {
+        struct ColorMap *colors = _g_cur_win->WScreen->ViewPort.ColorMap;
+        UBYTE pen = _g_cur_rp->FgPen;
+        if (colors && pen < colors->Count)
+        {
+            ULONG entry[3];
+            GetRGB32(colors, pen, 1, entry);
+            writePicassoPixel(_g_cur_rp, x, y, paletteRGB(entry));
+        }
+        else
+            WritePixel(_g_cur_rp, x, y);
+    }
+    else
+        WritePixel(_g_cur_rp, x, y);
+
+    if (color >= 0)
+        SetAPen(_g_cur_rp, fgPen);
 }
 
 // Picasso96API.library p96ReadPixel: RGB in D0 for a high-colour RastPort.
@@ -679,9 +733,7 @@ static SHORT picassoPen(struct ColorMap *colors, ULONG pixel, ULONG mask)
         GetRGB32(colors, first, count, entries);
         for (UWORD i = 0; i < count; i++)
         {
-            ULONG color = ((entries[i * 3] >> 8) & 0xff0000) |
-                          ((entries[i * 3 + 1] >> 16) & 0xff00) |
-                           (entries[i * 3 + 2] >> 24);
+            ULONG color = paletteRGB(&entries[i * 3]);
             if ((color & mask) == rgb)
                 return first + i;
         }
@@ -696,14 +748,11 @@ static SHORT picassoPen(struct ColorMap *colors, ULONG pixel, ULONG mask)
 SHORT POINT_ (SHORT x, SHORT y)
 {
     enum _aqb_output_type output = _aqb_get_output (/*needGfx=*/TRUE);
-    if (output == _aqb_ot_window && GetBitMapAttr(_g_cur_rp->BitMap, BMA_DEPTH) > 8)
+    ULONG format = picassoWindowFormat(output);
+    if (format)
     {
         struct ColorMap *colors = _g_cur_win->WScreen->ViewPort.ColorMap;
-        if (!g_picasso_base)
-            g_picasso_base = OpenLibrary((CONST_STRPTR)"Picasso96API.library", 0);
-
-        if (g_picasso_base && colors && colors->Count &&
-            picassoBitMapAttr(_g_cur_rp->BitMap, P96BMA_ISP96))
+        if (colors && colors->Count)
         {
             if (x < 0 || y < 0 || x >= _g_cur_win->Width || y >= _g_cur_win->Height)
                 return -1;
@@ -711,8 +760,6 @@ SHORT POINT_ (SHORT x, SHORT y)
             ULONG rgb = readPicassoPixel(_g_cur_rp, x, y);
             if (rgb == (ULONG)-1)
                 return -1;
-
-            ULONG format = picassoBitMapAttr(_g_cur_rp->BitMap, P96BMA_RGBFORMAT);
             return picassoPen(colors, rgb, picassoRGBMask(format));
         }
     }
@@ -2078,9 +2125,93 @@ void GET (BOOL s1, SHORT x1, SHORT y1, BOOL s2, SHORT x2, SHORT y2, BITMAP_t *bm
         _bitmap_compute_mask (bm);
 }
 
+static struct BitMap *allocPicassoBuffer(ULONG width, ULONG height, ULONG format)
+{
+    register struct Library *lib asm("a6") = g_picasso_base;
+    register struct BitMap *friend asm("a0") = NULL;
+    register ULONG columns asm("d0") = width;
+    register ULONG rows asm("d1") = height;
+    register ULONG depth asm("d2") = 32;
+    register ULONG flags asm("d3") = P96_BMF_USERPRIVATE;
+    register ULONG rgbFormat asm("d7") = format;
+
+    asm volatile ("jsr %%a6@(-30:W)"
+                  : "+d"(columns), "+d"(rows), "+d"(depth), "+d"(flags), "+d"(rgbFormat), "+a"(friend)
+                  : "a"(lib)
+                  : "a1", "cc", "memory");
+    return (struct BitMap *)columns;
+}
+
+static void freePicassoBuffer(struct BitMap *bitmap)
+{
+    register struct Library *lib asm("a6") = g_picasso_base;
+    register struct BitMap *bm asm("a0") = bitmap;
+
+    asm volatile ("jsr %%a6@(-36:W)"
+                  : "+a"(bm)
+                  : "a"(lib)
+                  : "d0", "d1", "a1", "cc", "memory");
+}
+
+// Convert indexed source pixels before the blit. The indexed P96 write path
+// can exchange red and blue in these two alpha-first formats.
+static struct BitMap *picassoPutSource(BITMAP_t *source, struct ColorMap *colors, ULONG format)
+{
+    struct BitMap *bitmap = allocPicassoBuffer(source->width, source->height, format);
+    if (!bitmap)
+        return NULL;
+
+    // BMF_USERPRIVATE keeps this temporary bitmap in directly accessible RAM.
+    UBYTE *memory = (UBYTE *)picassoBitMapAttr(bitmap, P96BMA_MEMORY);
+    ULONG pitch = picassoBitMapAttr(bitmap, P96BMA_BYTESPERROW);
+    if (!memory || pitch < (ULONG)source->width * 4 ||
+        picassoBitMapAttr(bitmap, P96BMA_RGBFORMAT) != format)
+    {
+        freePicassoBuffer(bitmap);
+        return NULL;
+    }
+
+    ULONG pixels[256] = {0};
+    UWORD paletteSize = MIN(colors->Count, 1U << source->bm.Depth);
+    for (UWORD first = 0; first < paletteSize; first += 16)
+    {
+        ULONG entries[16 * 3];
+        UWORD count = MIN(16, paletteSize - first);
+        GetRGB32(colors, first, count, entries);
+        for (UWORD i = 0; i < count; i++)
+        {
+            ULONG rgb = paletteRGB(&entries[i * 3]);
+            if (format == P96_A8B8G8R8)
+                rgb = ((rgb & 0xff) << 16) | (rgb & 0xff00) | (rgb >> 16);
+            pixels[first + i] = rgb;
+        }
+    }
+
+    ULONG sourcePitch = source->bm.BytesPerRow;
+    for (UWORD row = 0; row < source->height; row++)
+    {
+        ULONG *dst = (ULONG *)(memory + row * pitch);
+        const UBYTE *planes[8];
+        for (UWORD plane = 0; plane < source->bm.Depth; plane++)
+            planes[plane] = source->bm.Planes[plane] + row * sourcePitch;
+        for (UWORD column = 0; column < source->width; column++)
+        {
+            UBYTE bit = 0x80 >> (column & 7);
+            UBYTE pen = 0;
+            for (UWORD plane = 0; plane < source->bm.Depth; plane++)
+            {
+                if (planes[plane][column >> 3] & bit)
+                    pen |= 1U << plane;
+            }
+            dst[column] = pixels[pen];
+        }
+    }
+    return bitmap;
+}
+
 void PUT (BOOL s, SHORT x, SHORT y, BITMAP_t *bm, UBYTE minterm, BOOL s1, SHORT x1, SHORT y1, BOOL s2, SHORT x2, SHORT y2)
 {
-    _aqb_get_output (/*needGfx=*/TRUE);
+    enum _aqb_output_type output = _aqb_get_output (/*needGfx=*/TRUE);
     if ( s1 || s2 )
     {
         ERROR(AE_BLIT);
@@ -2115,10 +2246,41 @@ void PUT (BOOL s, SHORT x, SHORT y, BITMAP_t *bm, UBYTE minterm, BOOL s1, SHORT 
         return;
     }
 
+    ULONG format = picassoWindowFormat(output);
+    struct BitMap *buffer = NULL;
+    struct RastPort *source = &bm->rp;
+    struct RastPort converted;
+    if (format == P96_A8R8G8B8 || format == P96_A8B8G8R8)
+    {
+        struct ColorMap *colors = _g_cur_win->WScreen->ViewPort.ColorMap;
+        if (colors && colors->Count)
+        {
+            if (x1 >= bm->width || y1 >= bm->height)
+                return;
+            w = MIN(w, bm->width - x1);
+            h = MIN(h, bm->height - y1);
+            buffer = picassoPutSource(bm, colors, format);
+            if (!buffer)
+            {
+                ERROR(AE_BLIT);
+                return;
+            }
+            InitRastPort(&converted);
+            converted.BitMap = buffer;
+            source = &converted;
+        }
+    }
+
     if (bm->mask)
-        BltMaskBitMapRastPort (&bm->bm, x1, y1, _g_cur_rp, x, y, w, h, minterm, bm->mask);
+        BltMaskBitMapRastPort (source->BitMap, x1, y1, _g_cur_rp, x, y, w, h, minterm, bm->mask);
     else
-        ClipBlit(&bm->rp, x1, y1, _g_cur_rp, x, y, w, h, minterm);
+        ClipBlit(source, x1, y1, _g_cur_rp, x, y, w, h, minterm);
+
+    if (buffer)
+    {
+        WaitBlit();
+        freePicassoBuffer(buffer);
+    }
 }
 
 static struct DiskFontHeader *_loadFont (char *font_path)
