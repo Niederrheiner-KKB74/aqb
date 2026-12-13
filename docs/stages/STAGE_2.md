@@ -17,6 +17,8 @@ Die [P1-Prüfung der FFP-Grenzfälle](STAGE_2_P1_FFP_GRENZFAELLE.md) ist nach de
 
 Die [P1-Workbench-Prüfung](STAGE_2_P1_WORKBENCH.md) ist für den interaktiven Start und die Editorbedienung auf klassischer Workbench sowie in 8- und 16-Bit-Picasso96 bestanden. Nach der [WBStartup-Korrektur](STAGE_2_P1_WBSTARTUP.md) öffnet AQB beim unbeaufsichtigten Start in beiden Picasso96-Modi ohne Bildschirmdialog. Der Retest bestätigt den interaktiven Ablauf in beiden RTG-Profilen und den automatischen Start auf der klassischen OCS-Kontrolle.
 
+Die [P1-Pixelprüfung für RGB555 und RGB565](STAGE_2_P1_RTG_RGB555_RGB565.md) ist unter WinUAE 6.0.0 bestanden. Beide HiColor-Formate lieferten je 52 von 52 erwarteten Werten für `PSET`, `PUT`, `POINT`, Fenstergrenzen, Offscreen-Wechsel und mehrfach kodierte Paletteinträge. Die Kontrollfälle in 8-Bit-Picasso96 und OCS bestanden ebenfalls. Die 24-/32-Bit-Modi und der weitere RTG-Treiber stehen noch aus.
+
 | Reihenfolge | Prüfung | Abnahme |
 | --- | --- | --- |
 | 3 | **Speicher und Codeerzeugung.** Tiefe Aufrufketten, Stackwechsel und Rückkehr, Zeigerzugriffe im High Fast RAM und ausgerichtete sowie gezielt falsch ausgerichtete Zugriffe prüfen. Die auf 68000 erreichbaren Assembler-, Runtime- und Trap-Pfade auf zulässige Opcodes prüfen und repräsentative Pfade im Gast ausführen. | Daten und Stack bleiben nach regulärer Rückkehr korrekt. Fehlerfälle liefern die vorgesehene Diagnose. Geprüfte Opcodes und ausgeführte Pfade sind im Protokoll belegbar. |
