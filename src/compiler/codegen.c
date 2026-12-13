@@ -1921,7 +1921,7 @@ void CG_transBinOp (AS_instrList code, S_pos pos, CG_frame frame, CG_binOp o, CG
                                 {
                                     bool lb = CG_getConstBool (left);
                                     bool rb = CG_getConstBool (right);
-                                    CG_IntItem(left, lb != rb, ty);
+                                    CG_BoolItem(left, lb != rb, ty);
                                     break;
                                 }
                                 case Ty_byte:
@@ -1985,7 +1985,7 @@ void CG_transBinOp (AS_instrList code, S_pos pos, CG_frame frame, CG_binOp o, CG
                                 {
                                     bool lb = CG_getConstBool (left);
                                     bool rb = CG_getConstBool (right);
-                                    CG_IntItem(left, !(lb != rb), ty);
+                                    CG_BoolItem(left, !(lb != rb), ty);
                                     break;
                                 }
                                 case Ty_ubyte:
@@ -2070,7 +2070,7 @@ void CG_transBinOp (AS_instrList code, S_pos pos, CG_frame frame, CG_binOp o, CG
                                 {
                                     bool lb = CG_getConstBool (left);
                                     bool rb = CG_getConstBool (right);
-                                    CG_IntItem(left, !lb || rb, ty);
+                                    CG_BoolItem(left, !lb || rb, ty);
                                     break;
                                 }
                                 case Ty_ubyte:
@@ -2201,7 +2201,7 @@ void CG_transBinOp (AS_instrList code, S_pos pos, CG_frame frame, CG_binOp o, CG
                                 {
                                     bool lb = CG_getConstBool (left);
                                     bool rb = CG_getConstBool (right);
-                                    CG_IntItem(left, lb && rb, ty);
+                                    CG_BoolItem(left, lb && rb, ty);
                                     break;
                                 }
                                 case Ty_byte:
@@ -2269,7 +2269,7 @@ void CG_transBinOp (AS_instrList code, S_pos pos, CG_frame frame, CG_binOp o, CG
                                 {
                                     bool lb = CG_getConstBool (left);
                                     bool rb = CG_getConstBool (right);
-                                    CG_IntItem(left, lb || rb, ty);
+                                    CG_BoolItem(left, lb || rb, ty);
                                     break;
                                 }
                                 case Ty_byte:
