@@ -4,11 +4,13 @@
 
 Primäres Ziel der Validierung ist AmigaOS 3.2 auf einem 68060 unter WinUAE. Die sekundäre Matrix umfasst AmigaOS 3.1, 68000, 68020, 68030, 68040 sowie OCS, ECS, AGA und RTG, soweit die jeweilige Rechnerkonfiguration sie anbietet. Der Ausgangsstand nennt im `CHANGELOG.md` AmigaOS 3.1 (V39). Die Cross-Toolchain-Konfiguration zielt auf 68000. Eine Compiler-Option und ein Dateiformat bestätigen für sich allein keine erfolgreiche Ausführung auf einer CPU oder einem Betriebssystem.
 
-Die Build-Prüfung steht im [Protokoll von Stage 1a](stages/STAGE_1A.md). Für AmigaOS 3.2 und 68060 unter WinUAE liegen Nachweise für [Starts und BASIC-Lauf](stages/STAGE_1B.md), [Debugger mit aktiven Caches](stages/STAGE_1B_F10.md) sowie [FFP, AGA und Geräte](stages/STAGE_1B_RUNTIME.md) vor. Die sekundäre Plattformmatrix steht noch aus.
+Die Build-Prüfung steht im [Protokoll von Stage 1a](stages/STAGE_1A.md). Für AmigaOS 3.2 und 68060 unter WinUAE liegen Nachweise für [Starts und BASIC-Lauf](stages/STAGE_1B.md), [Debugger mit aktiven Caches](stages/STAGE_1B_F10.md) sowie [FFP, AGA und Geräte](stages/STAGE_1B_RUNTIME.md) vor. Die [sekundäre WinUAE-Matrix](stages/STAGE_1B_MATRIX.md) umfasst AmigaOS 3.1 mit 68000, 68010, 68020, 68030 und 68040 sowie OCS, ECS, AGA und Picasso96 mit acht und 16 Bit.
 
 ## Nachgewiesene Fehler
 
 Für AmigaOS 3.2 und 68060 wurde in Stage 1a kein Ausführungsfehler reproduziert. Das Versionsfeld des ursprünglichen Distributionsskripts weicht nachweislich von der Compilerversion ab. Build- und CLI-Befunde stehen im [Stage-Protokoll](stages/STAGE_1A.md). Die FFP-Laufzeitprüfung in Stage 1b reproduzierte Fehler bei der negativen Potenz, der Dezimalausgabe und der Subtraktion benachbarter Werte. Die drei Fälle wurden in AQB korrigiert und auf demselben 68060-Profil erfolgreich erneut geprüft. [FFP-Korrektur und Wiederholungsprüfung](stages/STAGE_1B_FFP.md)
+
+Unter AmigaOS 3.1 scheiterten drei FFP-Programme auf jeder geprüften CPU-Stufe an Assertions. Auf dem 16-Bit-Picasso96-Screen lieferte das Rücklesen über `POINT` abweichende Werte. Der 8-Bit-Modus bestand. [Nachweise und Abgrenzung](stages/STAGE_1B_MATRIX.md)
 
 ## Potenzielle Risiken aus der statischen Prüfung
 
