@@ -1,5 +1,7 @@
 # AQB Stage 1b – Editor-Breakpoints auf dem 68060
 
+Dieser Bericht dokumentiert die Reproduktion vor der Korrektur. [F10-Korrektur und Wiederholungsprüfung](STAGE_1B_F10.md)
+
 **Setzen, Auslösen, Fortsetzen und Entfernen bestanden. Single-Step direkt am Editor-Breakpoint schlug fehl.** Am fest eingebauten `BREAK` funktionierte der Maschineninstruktionsschritt als Kontrolltest.
 
 ## Testumgebung
