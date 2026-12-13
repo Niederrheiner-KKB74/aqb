@@ -28,3 +28,7 @@ PR #1 wurde mit Merge-Commit `52a291310b570009b2febea869150ddb724de7b0` in `mast
 ## Folgeprüfung mit aktiven Caches
 
 Die Folgeprüfung deckt Editor-Breakpoints und Fortsetzen im High Fast RAM ab. Single-Step am Editor-Breakpoint meldete einen erneuten Halt an derselben Adresse. [Debugger-Testprotokoll](STAGE_1B_DEBUGGER.md)
+
+## FFP, Grafik und Geräte nach PR #2
+
+Die AGA-, Timer-, Audio- und DOS-Tests bestanden. Die FFP-Prüfung reproduzierte Fehler bei der negativen Potenz, der Dezimalausgabe und bei der Subtraktion zweier benachbarter Werte. [Laufzeitprotokoll](STAGE_1B_RUNTIME.md)
