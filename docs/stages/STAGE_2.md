@@ -2,6 +2,8 @@
 
 **Stand 13. Dezember 2026.** Ausgangspunkt ist `master` nach dem Merge von PR #7 (`32a798fc8ce519a681965b0a1456e12ff35119d7`). Stage 2 sichert zunächst die bereits korrigierten F10-, FFP- und RTG-Pfade ab. Danach erweitert sie die Prüfung auf Fälle mit höherem Risiko für Abstürze, falsche Rechenergebnisse oder fehlerhafte Darstellung. [Stage-1b-Abschlussbericht](https://github.com/Niederrheiner-KKB74/aqb/blob/32a798fc8ce519a681965b0a1456e12ff35119d7/docs/stages/STAGE_1B_ABSCHLUSS.md)
 
+**Abschluss der Emulatorprüfung am 13. Dezember 2026.** Der [Stage-2-Abschlussbericht](STAGE_2_ABSCHLUSS.md) fasst P0 bis P2, die gemergten Korrekturen und die akzeptierten Befunde zusammen. P2.8 bleibt bis zur Verfügbarkeit realer Amiga-Hardware offen.
+
 ## P0 – Vergleichsbasis und Debugger-Stabilität
 
 Der Referenzvergleich aus P0.1 ist abgeschlossen. Alle acht Profile lieferten unter WinUAE 6.0.0 dieselben Exitcodes und Messwerte wie unter 5.3.1. Die beobachteten Speicher- und Zeitabweichungen stehen im [P0-Referenzbericht](STAGE_2_P0_WINUAE6.md). Nach der F9-Korrektur ist der [P0.2-Debugger-Retest](STAGE_2_P0_2_F9.md) in allen sieben Konfigurationen bestanden. Am aktiven Halt lässt sich der Editor-Breakpoint entfernen. F10, Fortsetzen, Abbruch und Neustart wurden erneut geprüft.
