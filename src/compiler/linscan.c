@@ -665,6 +665,21 @@ bool LS_regalloc(CG_frame f, AS_instrList il)
             }
             else
             {
+                // A plain move can reload directly into its allocated destination.
+                // Reloading via D0 could destroy an argument already placed there.
+                if (inst->mn == AS_MOVE_AnDn_AnDn && inst->w == Temp_w_L)
+                {
+                    CG_item *spill = TAB_look(g_spilledLocals, inst->src);
+                    Temp_temp dst = TAB_look(g_coloring, inst->dst);
+                    if (spill && dst)
+                    {
+                        an->instr = AS_InstrEx(inst->pos, AS_MOVE_Ofp_AnDn, inst->w, NULL, dst,
+                                               NULL, CG_itemOffset(spill), NULL);
+                        an = an->next;
+                        continue;
+                    }
+                }
+
                 AS_instr spilled_src_move=NULL;
                 AS_instr spilled_dst_move=NULL;
 
