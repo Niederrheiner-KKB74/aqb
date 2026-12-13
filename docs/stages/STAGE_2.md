@@ -15,7 +15,7 @@ Der P1-Prüfpunkt Speicher und Codeerzeugung ist bestanden. Der [Erstlauf](STAGE
 
 Die [P1-Prüfung der FFP-Grenzfälle](STAGE_2_P1_FFP_GRENZFAELLE.md) ist nach der [Dezimalkorrektur](STAGE_2_P1_FFP_DEZIMAL.md) für AQB bestanden. Alle 244 AQB-Rohwortprüfungen liefen unter WinUAE 6.0.0 auf AmigaOS 3.1 und 3.2 mit und ohne emulierte 68882 erfolgreich. Die 14 Abweichungen der direkten MathFFP- und MathTrans-Proben sind im Bericht verzeichnet.
 
-Die [P1-Workbench-Prüfung](STAGE_2_P1_WORKBENCH.md) ist für den interaktiven Start und die Editorbedienung auf klassischer Workbench sowie in 8- und 16-Bit-Picasso96 bestanden. Der automatische `WBStartup`-Start ist mit `DONOTWAIT` auf den klassischen Profilen bestanden. Auf den beiden Picasso96-Profilen verhindert ein Intuition-Dialog den unbeaufsichtigten Bildschirmwechsel.
+Die [P1-Workbench-Prüfung](STAGE_2_P1_WORKBENCH.md) ist für den interaktiven Start und die Editorbedienung auf klassischer Workbench sowie in 8- und 16-Bit-Picasso96 bestanden. Nach der [WBStartup-Korrektur](STAGE_2_P1_WBSTARTUP.md) öffnet AQB beim unbeaufsichtigten Start in beiden Picasso96-Modi ohne Bildschirmdialog. Der Retest bestätigt den interaktiven Ablauf in beiden RTG-Profilen und den automatischen Start auf der klassischen OCS-Kontrolle.
 
 | Reihenfolge | Prüfung | Abnahme |
 | --- | --- | --- |
