@@ -1,5 +1,7 @@
 # AQB Stage 1b – Erstprüfung unter WinUAE
 
+Die geprüfte Matrix, die Korrekturen und die offenen Prüfungen stehen im [Stage-1b-Abschlussbericht](STAGE_1B_ABSCHLUSS.md).
+
 Am 13. Dezember 2026 bestanden CLI-Start, Workbench-Start, BASIC-Lauf und der Debugger-Smoke-Test unter AmigaOS 3.2 auf einem emulierten 68060. Getestet wurde AQB `0.9.0alpha1` aus dem freigegebenen Stage-1a-Archiv. [Merge von PR #1 in master](https://github.com/Niederrheiner-KKB74/aqb/pull/1)
 
 ## Testumgebung
