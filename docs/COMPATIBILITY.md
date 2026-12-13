@@ -31,4 +31,4 @@ Die sekundäre Matrix reproduzierte drei FFP-Assertionsfehler unter AmigaOS 3.1 
 
 ## Offene Prüfungen nach Stage 1b
 
-Ausstehend sind erweiterte Debugger-, Cache- und Exception-Tests, weitere Workbench-, Grafik-, Geräte- und FFP-Fälle sowie die Überprüfung auf echter Hardware. Die Einzelprüfungen und Grenzen der bisherigen Nachweise stehen im [Stage-1b-Abschlussbericht](stages/STAGE_1B_ABSCHLUSS.md#offene-prüfungen). Die Reihenfolge und Abnahmekriterien für die Folgeprüfungen stehen im [Stage-2-Prüfplan](stages/STAGE_2.md).
+Nach Stage 1b standen erweiterte Debugger-, Cache- und Exception-Tests, weitere Workbench-, Grafik-, Geräte- und FFP-Fälle sowie die Überprüfung auf echter Hardware aus. Der [Stage-2-Abschlussbericht](stages/STAGE_2_ABSCHLUSS.md) dokumentiert die Ergebnisse der abgeschlossenen WinUAE-Prüfung. P2.8 auf echter Hardware bleibt offen. Der [Stage-2-Prüfplan](stages/STAGE_2.md) enthält die Abnahmekriterien.
