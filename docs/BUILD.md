@@ -85,7 +85,7 @@ AQB="$PWD" target/x86_64-linux/bin/aqb -V
 | `target/m68k-amigaos/dist/aqb/` und daneben `aqb.info` | Installationsbaum mit Amiga-Compiler, Runtime, Guides, Beispielquellen, Assets und Workbench-Icons |
 | `target/m68k-amigaos/dist/aqb-0.9.0alpha1.lha` | Optionales Archiv des Installationsbaums |
 
-`dist.sh` verwendet die Version aus dem Compiler-Header. Der Build endet im Repository-Staging. Für die spätere Workbench-Prüfung `aqb/` und `aqb.info` gemeinsam in einen frei gewählten Ordner des Amiga-Dateisystems kopieren oder das Archiv dort auspacken. Das Skript führt die frühere automatische Emulatorinstallation über `XAMIGA` nicht aus. Es verwendet die vorhandenen zentralen Assets unter `dist/amiga/` und packt optionale Beispiel-Icons, sofern sie vorhanden sind.
+`dist.sh` verwendet die Version aus dem Compiler-Header. Der Build endet im Repository-Staging. Für die spätere Workbench-Prüfung `aqb/` und `aqb.info` gemeinsam in einen frei gewählten Ordner des Amiga-Dateisystems kopieren oder das Archiv dort auspacken. Das Skript führt die frühere automatische Emulatorinstallation über `XAMIGA` nicht aus. Es verwendet die vorhandenen zentralen Assets unter `dist/amiga/` und packt optionale Beispiel-Icons, sofern sie vorhanden sind. Der LHA-Schreiber muss `az` unterstützen. Das speichert Dateien ohne Kompression und vermeidet den in Stage 1a beobachteten 7-Zip-Lesefehler mit der komprimierten `_brt.a`.
 
 Mit dem optionalen `SOURCE_DATE_EPOCH` setzt das Skript die Änderungszeiten des Installationsbaums und des äußeren Workbench-Icons auf einen gemeinsamen Unix-Zeitstempel. Die Stage-Prüfung verwendet dafür den Zeitstempel des Ausgangscommits.
 

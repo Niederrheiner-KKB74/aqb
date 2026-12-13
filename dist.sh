@@ -62,6 +62,6 @@ fi
 echo "$distribution created."
 if [[ $# -eq 0 ]]; then
     rm -f -- "$archive"
-    (cd -- "$workdir" && "$lha" a "$archive" aqb.info aqb)
+    (cd -- "$workdir" && "$lha" az "$archive" aqb.info aqb)
     echo "$archive created."
 fi
