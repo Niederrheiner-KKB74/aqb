@@ -16,6 +16,7 @@
 
 #include <assert.h>
 #include <stdlib.h>
+#include <string.h>
 
 #include "ide.h"
 #include "logger.h"
@@ -147,8 +148,8 @@ typedef struct
 
 #define MAX_NUM_BREAKPOINTS 10
 
-static bpCode_t g_bpCodes[MAX_NUM_BREAKPOINTS] = { { 0, 0 }, { 0, 0 }, { 0, 0 }, { 0, 0 }, { 0, 0 },
-                                                   { 0, 0 }, { 0, 0 }, { 0, 0 }, { 0, 0 }, { 0, 0 } };
+static bpCode_t g_bpCodes[MAX_NUM_BREAKPOINTS];
+static bpCode_t *g_stepBreakpoint;
 
 #define OPCODE_ILLEGAL 0x4afc
 #define OPCODE_TRAP1   0x4e41
@@ -687,11 +688,12 @@ static bool _launch_process (DEBUG_env env, char *binfn, char *arg1, bool dbg)
 
     if (dbg)
     {
-
         // install trap handler first
         env->childProc->pr_Task.tc_TrapCode = has_68010_or_up ? (APTR) &_trap_handler_20 : (APTR) &_trap_handler_00;
 
-        // apply editor breakpoints
+        // The saved instructions belong to this child's loaded segments.
+        memset(g_bpCodes, 0, sizeof(g_bpCodes));
+        g_stepBreakpoint = NULL;
 
         for (IDE_line line = g_ide->line_first; line; line=line->next)
         {
@@ -1152,22 +1154,17 @@ static void _debug(struct DebugMsg *msg)
 {
     LOG_printf (LOG_DEBUG, "_debug: starts... g_dbgEnv.state=%d, g_trapCode=%d\n", g_dbgEnv.state, g_trapCode);
 
-    // first step after continuing from editor breakpoint?
+    // Leave the original word in place if its execution faulted at the same PC.
+    if (g_stepBreakpoint && ((g_trapCode == 9) || (g_dbgPC != g_stepBreakpoint->addr)))
+    {
+        *(UWORD *)g_stepBreakpoint->addr = OPCODE_ILLEGAL;
+        CacheClearU();
+        g_stepBreakpoint = NULL;
+    }
+
+    // Continue hides the trace used to rearm the breakpoint. Single-step shows it.
     if ((g_dbgEnv.state == DEBUG_stateContinuing) && (g_trapCode == 9))
     {
-        // restore breakpoints
-
-        for (uint16_t i=0; i<MAX_NUM_BREAKPOINTS; i++)
-        {
-            uint32_t addr = g_bpCodes[i].addr;
-            if (!addr)
-                continue;
-            UWORD *ptr = (UWORD *) addr;
-            *ptr = OPCODE_ILLEGAL;
-            CacheClearU();
-        }
-
-        // continue
         g_dbgEnv.state = DEBUG_stateRunning;
         g_dbgSR &= 0x7FFF;
 
@@ -1259,7 +1256,8 @@ static void _debug(struct DebugMsg *msg)
 
     DEBUG_stackInfo stack_first = NULL, stack_last = NULL;
 
-    uint32_t pc = g_trapCode==4 ?  g_dbgPC : g_dbgPC-2; // ILLEGAL stops before the opcode is executed, TRAP* afterwards
+    // ILLEGAL and trace report the current PC. TRAP instructions save the PC after the trap.
+    uint32_t pc = (g_trapCode == 4 || g_trapCode == 9) ? g_dbgPC : g_dbgPC - 2;
     uint32_t a5 = g_dbgStateBuf.a5;
     int cnt = 0;
     while ( TRUE )
@@ -1356,36 +1354,32 @@ static void _debug(struct DebugMsg *msg)
             break;
         }
 
-        if ( (key==KEY_F5) || (cmd[0] == 'c') )     // continue
+        bool step = (key == KEY_F10) || (cmd[0] == 's');
+        if (step || (key == KEY_F5) || (cmd[0] == 'c'))
         {
-            LOG_printf (LOG_DEBUG, "_debug: continue...\n");
             g_dbgEnv.state = DEBUG_stateRunning;
             g_dbgSR &= 0x7FFF;
-            if (g_trapCode == 4)
+            if (!g_stepBreakpoint && ((g_trapCode == 4) || (step && (g_trapCode == 9))))
             {
-                // re-insert original instruction
-                bool found = FALSE;
+                // Trace can stop just before another armed breakpoint.
                 for (uint16_t i=0; i<MAX_NUM_BREAKPOINTS; i++)
                 {
-                    if (g_bpCodes[i].addr == g_dbgPC)
+                    bpCode_t *bp = &g_bpCodes[i];
+                    if (bp->addr && (bp->addr == g_dbgPC))
                     {
-                        uint16_t *ptr = (uint16_t *) g_dbgPC;
-                        *ptr = g_bpCodes[i].code;
+                        *(UWORD *)bp->addr = bp->code;
                         CacheClearU();
-                        found = TRUE;
+                        g_stepBreakpoint = bp;
                         break;
                     }
                 }
-                if (!found)
-                {
-                    LOG_printf (LOG_ERROR, "_debug: bp original code not found in table!\n");
-                }
-                // do a single step so we can re-insert the ILLEGAL opcode again
-                g_dbgSR |= 0x8000;
-                g_dbgEnv.state = DEBUG_stateContinuing;
             }
+            if (step || g_stepBreakpoint)
+                g_dbgSR |= 0x8000;
+            if (!step && g_stepBreakpoint)
+                g_dbgEnv.state = DEBUG_stateContinuing;
+
             ReplyMsg (&msg->msg);
-            LOG_printf (LOG_DEBUG, "_debug: continue... done.\n");
             break;
         }
 
@@ -1395,16 +1389,6 @@ static void _debug(struct DebugMsg *msg)
             _hexdump (g_ide, (UBYTE *)g_dbgPC, 32, 16);
             IDE_cprintf (g_ide, "\n");
             continue;
-        }
-
-        if ( (key==KEY_F10) || (cmd[0] == 's'))     // step
-        {
-            LOG_printf (LOG_DEBUG, "_debug: step...\n");
-            g_dbgEnv.state = DEBUG_stateRunning;
-            g_dbgSR |= 0x8000;
-            ReplyMsg (&msg->msg);
-            LOG_printf (LOG_DEBUG, "_debug: step... done.\n");
-            break;
         }
 
         if ((cmd[0]=='U') || (cmd[0]=='D'))         // stack up/down
