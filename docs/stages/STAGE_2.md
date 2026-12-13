@@ -11,6 +11,8 @@ Der Referenzvergleich aus P0.1 ist abgeschlossen. Alle acht Profile lieferten un
 
 ## P1 – Laufzeitgrenzen, Workbench und RTG
 
+Die [P1-Prüfung zu Speicher und Codeerzeugung](STAGE_2_P1_SPEICHER_CODEERZEUGUNG.md) ist durchgeführt. Stackwechsel, High Fast RAM und die getesteten 68000-Trap-Pfade funktionieren. Die Abnahme dieses Prüfpunkts bleibt wegen eines reproduzierbaren Codeerzeugungsfehlers bei konstantem Boolean-XOR offen.
+
 | Reihenfolge | Prüfung | Abnahme |
 | --- | --- | --- |
 | 3 | **Speicher und Codeerzeugung.** Tiefe Aufrufketten, Stackwechsel und Rückkehr, Zeigerzugriffe im High Fast RAM und ausgerichtete sowie gezielt falsch ausgerichtete Zugriffe prüfen. Die auf 68000 erreichbaren Assembler-, Runtime- und Trap-Pfade auf zulässige Opcodes prüfen und repräsentative Pfade im Gast ausführen. | Daten und Stack bleiben nach regulärer Rückkehr korrekt. Fehlerfälle liefern die vorgesehene Diagnose. Geprüfte Opcodes und ausgeführte Pfade sind im Protokoll belegbar. |
