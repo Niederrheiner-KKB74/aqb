@@ -1,5 +1,7 @@
 # AQB Stage 2 · P1 Speicher und Codeerzeugung
 
+Der beim Erstlauf offene Boolean-XOR-Befund wurde korrigiert und im [Retest auf 68000 und 68060](STAGE_2_P1_BOOLEAN_XOR.md) erfolgreich geprüft.
+
 **Stand 13. Dezember 2026. Speicher- und Stacktests bestanden.** Die geprüften 68000-Instruktionspfade waren im Disassembler und im Gast nachvollziehbar. Der P1-Prüfpunkt bleibt wegen eines reproduzierbaren Codeerzeugungsfehlers offen. AQB übersetzt `TRUE XOR FALSE` in `opbool1.bas:38` zu `0`. Der Test scheitert unter AmigaOS 3.1/68000 und 3.2/68060 mit Exitcode 20.
 
 ## Testbasis

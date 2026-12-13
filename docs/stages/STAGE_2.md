@@ -11,7 +11,7 @@ Der Referenzvergleich aus P0.1 ist abgeschlossen. Alle acht Profile lieferten un
 
 ## P1 – Laufzeitgrenzen, Workbench und RTG
 
-Die [P1-Prüfung zu Speicher und Codeerzeugung](STAGE_2_P1_SPEICHER_CODEERZEUGUNG.md) ist durchgeführt. Stackwechsel, High Fast RAM und die getesteten 68000-Trap-Pfade funktionieren. Die Abnahme dieses Prüfpunkts bleibt wegen eines reproduzierbaren Codeerzeugungsfehlers bei konstantem Boolean-XOR offen.
+Der P1-Prüfpunkt Speicher und Codeerzeugung ist bestanden. Der [Erstlauf](STAGE_2_P1_SPEICHER_CODEERZEUGUNG.md) belegt Stackwechsel, High Fast RAM und die getesteten 68000-Trap-Pfade. Nach der Korrektur des konstanten Boolean-XOR bestand der [Retest](STAGE_2_P1_BOOLEAN_XOR.md) auf 68000 und 68060.
 
 | Reihenfolge | Prüfung | Abnahme |
 | --- | --- | --- |
