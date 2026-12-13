@@ -485,6 +485,7 @@ Useful minterms:
 
 	* &H30 Replace destination area with inverted source.
 	* &H50 Replace destination area with an inverted version of itself.
+	* &H60 XOR source and destination. In 24- and 32-bit Picasso96 windows, AQB resolves source pens through the current palette and XORs the RGB channels. The 32-bit destination alpha byte is preserved. Indexed destinations XOR pen bits.
 	* &H80 Only put bits into destination where there is a bit in the same position for both source and destination (sieve operation).
 	* &HC0 Copy from source to destination.
 	* &HE0 Copy from source to destination through mask.
