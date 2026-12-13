@@ -36,6 +36,11 @@ ASSERT a OR TRUE
 ASSERT ac XOR b
 ASSERT a XOR bc
 ASSERT ac XOR bc
+ASSERT bc XOR ac
+ASSERT NOT (ac XOR ac)
+ASSERT NOT (bc XOR bc)
+ASSERT (ac XOR bc) EQV (bc XOR ac)
+ASSERT ac AND ac
 ASSERT ( ac EQV b )   = FALSE
 ASSERT ( a EQV bc )   = FALSE
 ASSERT ( ac EQV bc )  = FALSE
