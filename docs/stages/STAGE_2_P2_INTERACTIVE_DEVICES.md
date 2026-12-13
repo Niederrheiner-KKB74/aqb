@@ -30,7 +30,7 @@ Der BASIC-Test verwendete `serial.device` 37.4 mit 9.600 Baud, acht Datenbits, e
 | Separates Windows-Echo auf `127.0.0.1` | Der Host empfing alle 8 Bytes und sandte sie unverändert zurück. Der Gast empfing alle 8 Bytes. Gast-Exitcode 0. |
 | Zwei WinUAE-Instanzen über `INTERNAL_SERIAL` | Der Sender meldete 8 geschriebene Bytes. Beide Leseoperationen liefen ohne Empfang in den Test-Timeout. Auch mit getrenntem Start und zyklusgenauem Profil trat die Abweichung auf. |
 
-Der serielle Rückkanal ist im Loopback und mit einem separaten Windows-Gegenprogramm bestätigt. Die Ursache des ausbleibenden Empfangs bei der Verbindung zwischen zwei Emulatorinstanzen bleibt offen.
+Der serielle Rückkanal ist im Loopback und mit einem separaten Windows-Gegenprogramm bestätigt. Im Test zwischen zwei Emulatorinstanzen blieb der Empfang aus.
 
 ## Zusätzliche ILBM- und BOB-Fälle
 
@@ -48,4 +48,4 @@ Die BOB-Probe verwendete in allen Fällen dieselbe 2-Bitplanes-Quelle. Erwartet 
 
 Damit bestanden fünf von acht Varianten. Die drei Abweichungen sind auf das 3-Bitplanes-Ziel begrenzt. Der Lauf bestätigt die Abhängigkeit von Ziel-Ebenenzahl, Profil und auf AmigaOS 3.1 auch Aufrufreihenfolge. Die Ursache wurde noch nicht im Grafikpfad isoliert.
 
-Offen bleiben der BOB-Mischbetrieb, die serielle Verbindung zwischen zwei WinUAE-Instanzen und der [Prüfplan für echte Hardware](STAGE_2.md#p2--weitere-grafikfälle-geräte-und-echte-hardware). Die Nachweise enthalten Bildschirmbilder, Gastprotokolle, BASIC-Proben, die synthetische ILBM-Datei und die Messwerte der Host-Aufnahme.
+Am 13. Dezember 2026 wurden der serielle Befund zwischen zwei WinUAE-Instanzen und die BOB-Abweichungen für den aktuellen Stand akzeptiert. Beide Befunde sind damit dokumentiert und aus der weiteren P2-Bearbeitung genommen. Reale Amiga-Hardware ist derzeit nicht verfügbar. Die Stage-2-Tests finden daher ausschließlich im Emulator statt. Der [Hardware-Prüfpunkt P2.8](STAGE_2.md#p2--weitere-grafikfälle-geräte-und-echte-hardware) bleibt bis zur Verfügbarkeit offen. Die Nachweise enthalten Bildschirmbilder, Gastprotokolle, BASIC-Proben, die synthetische ILBM-Datei und die Messwerte der Host-Aufnahme.
