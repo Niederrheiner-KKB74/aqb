@@ -1,5 +1,7 @@
 # AQB Stage 2 · P0.2 Debugger unter WinUAE 6.0.0
 
+Der beim Erstlauf offene Abnahmepunkt wurde im [F9-Retest](STAGE_2_P0_2_F9.md) in allen sieben Profilen erfüllt.
+
 **Stand 13. Dezember 2026. Prüfungen durchgeführt, P0.2-Abnahme offen.** In allen sieben Konfigurationen funktionierten F10 am Editor-Breakpoint, F5 zum Fortsetzen, Programmabbruch und Neustart. Das Entfernen des Editor-Breakpoints **während des aktiven Halts** scheiterte in allen sieben Konfigurationen. F9 am Debugger-Prompt lässt den Breakpoint gesetzt. Nach dem Abbruch ließ er sich im Editor entfernen.
 
 ## Testbasis
