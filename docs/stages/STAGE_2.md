@@ -13,7 +13,7 @@ Der Referenzvergleich aus P0.1 ist abgeschlossen. Alle acht Profile lieferten un
 
 Der P1-Prüfpunkt Speicher und Codeerzeugung ist bestanden. Der [Erstlauf](STAGE_2_P1_SPEICHER_CODEERZEUGUNG.md) belegt Stackwechsel, High Fast RAM und die getesteten 68000-Trap-Pfade. Nach der Korrektur des konstanten Boolean-XOR bestand der [Retest](STAGE_2_P1_BOOLEAN_XOR.md) auf 68000 und 68060.
 
-Die [P1-Prüfung der FFP-Grenzfälle](STAGE_2_P1_FFP_GRENZFAELLE.md) ist durchgeführt. Die Abnahme bleibt wegen Abweichungen bei Dezimalliteralen und bei `VAL` nahe der Unterlaufgrenze offen. Der Bericht weist die Unterschiede der direkten Bibliotheksproben aus.
+Die [P1-Prüfung der FFP-Grenzfälle](STAGE_2_P1_FFP_GRENZFAELLE.md) ist nach der [Dezimalkorrektur](STAGE_2_P1_FFP_DEZIMAL.md) für AQB bestanden. Alle 244 AQB-Rohwortprüfungen liefen unter WinUAE 6.0.0 auf AmigaOS 3.1 und 3.2 mit und ohne emulierte 68882 erfolgreich. Die 14 Abweichungen der direkten MathFFP- und MathTrans-Proben sind im Bericht verzeichnet.
 
 | Reihenfolge | Prüfung | Abnahme |
 | --- | --- | --- |

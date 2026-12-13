@@ -7,6 +7,7 @@
 #include "errormsg.h"
 #include "options.h"
 #include "symbol.h"
+#include "../decimal.h"
 
 #define MAX_TOKENS      256
 #define MAX_STRINGS      16
@@ -198,22 +199,68 @@ static double radixPower(int base, unsigned exponent)
     return result;
 }
 
+/* Convert without relying on the host's intermediate floating-point operations.
+ * SINGLE literals are staged in binary64 with round-to-odd, so emitting the
+ * narrower FFP value still rounds on the correct side of an exact midpoint. */
+static double decimalLiteral(AQ_decimal *number, bool roundToOdd)
+{
+    union { uint64_t bits; double value; } result = {0};
+    int64_t order = number->digits + number->scale;
+    if (!number->digits || order < -323)
+        return result.value;
+    if (order > 309)
+    {
+        result.bits = UINT64_C(0x7ff0000000000000);
+        return result.value;
+    }
+
+    AQ_decimalInt divisor;
+    int exponent = AQ_decimalNormalize(number, &divisor);
+    if (exponent < -1075)
+        return result.value;
+    if (exponent == -1075)
+    {
+        result.bits = roundToOdd || number->sticky ||
+                      AQ_decimalCompare(&number->coefficient, &divisor) > 0;
+        return result.value;
+    }
+    if (exponent > 1023)
+    {
+        result.bits = UINT64_C(0x7ff0000000000000);
+        return result.value;
+    }
+
+    unsigned precision = exponent < -1022 ? exponent + 1075 : 53;
+    AQ_decimalBits significand = AQ_decimalSignificand(number, &divisor, precision, roundToOdd);
+    uint64_t bits = ((uint64_t)significand.high << 32) | significand.low;
+    /* Adding the biased exponent also handles a carry from rounding. */
+    if (exponent >= -1022)
+        bits += (uint64_t)(exponent + 1022) << 52;
+    result.bits = bits;
+    return result.value;
+}
+
 static S_tkn number(int base, S_tkn tkn, bool dp)
 {
     int    d;
     if (!tkn)
         tkn = S_Tkn(S_INUM);
 
-    tkn->u.literal.inum = 0;
+    AQ_decimal decimal;
+    AQ_decimalInit(&decimal);
+    uint32_t integer = 0;
 
     if (!dp)
     {
         while (get_digit(&d, base))
         {
-            tkn->u.literal.inum = d + tkn->u.literal.inum*base;
+            integer = d + integer * base;
+            if (base == 10)
+                AQ_decimalDigit(&decimal, d, FALSE);
             getch();
         }
     }
+    tkn->u.literal.inum = (int32_t)integer;
     if (g_ch == '!')
     {
         getch();
@@ -231,14 +278,17 @@ static S_tkn number(int base, S_tkn tkn, bool dp)
                 getch();
             while (get_digit(&d, base))
             {
-                if (denominator < DBL_MAX / base)
+                if (base == 10)
+                    AQ_decimalDigit(&decimal, d, TRUE);
+                else if (denominator < DBL_MAX / base)
                 {
                     numerator = numerator * base + d;
                     denominator *= base;
                 }
                 getch();
             }
-            tkn->u.literal.fnum = tkn->u.literal.inum + numerator / denominator;
+            if (base != 10)
+                tkn->u.literal.fnum = tkn->u.literal.inum + numerator / denominator;
         }
         if ( (g_ch == 'e') || (g_ch == 'E') )
         {
@@ -259,17 +309,20 @@ static S_tkn number(int base, S_tkn tkn, bool dp)
                if (g_ch=='+')
                 getch();
             }
-            unsigned exponent = 0;
+            int64_t exponent = 0;
             while (get_digit(&d, base))
             {
-                // Anything past this point is outside the emitted SINGLE range.
-                if (exponent < 2048)
+                if (base == 10)
+                    exponent = AQ_decimalExponentDigit(exponent, d);
+                else if (exponent < 2048)
                     exponent = exponent * base + d;
                 getch();
             }
-            if (exponent && tkn->u.literal.fnum != 0.0)
+            if (base == 10)
+                decimal.scale += negative ? -exponent : exponent;
+            else if (exponent && tkn->u.literal.fnum != 0.0)
             {
-                double scale = radixPower(base, exponent);
+                double scale = radixPower(base, (unsigned)exponent);
                 if (negative)
                     tkn->u.literal.fnum /= scale;
                 else
@@ -310,6 +363,9 @@ static S_tkn number(int base, S_tkn tkn, bool dp)
         default:
             tkn->u.literal.typeHint = S_thNone;
     }
+
+    if (base == 10 && tkn->kind == S_FNUM)
+        tkn->u.literal.fnum = decimalLiteral(&decimal, tkn->u.literal.typeHint != S_thDouble);
 
     return tkn;
 }

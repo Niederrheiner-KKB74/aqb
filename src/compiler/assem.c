@@ -473,7 +473,7 @@ static void instrformat(string str, string strTmpl, AS_instr instr, AS_dialect d
                             switch (dialect)
                             {
                                 case AS_dialect_gas:
-                                    pos += sprintf(&str[pos], "0x%08x /* %f */", encode_ffp(instr->imm->u.f), instr->imm->u.f);
+                                    pos += sprintf(&str[pos], "0x%08x", encode_ffp(instr->imm->u.f));
                                     break;
                                 case AS_dialect_vasm:
                                     pos += sprintf(&str[pos], "0x%08x", encode_ffp(instr->imm->u.f));

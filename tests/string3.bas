@@ -28,7 +28,7 @@ ASSERT VAL("+123")    = 123
 
 ' _debug_putf VAL("2.13E+2") : _debug_putnl
 ' _debug_puts2 FIX(VAL("2.13E+2")) : _debug_putnl
-ASSERT FIX(VAL("2.13E+2")) = 212
+ASSERT FIX(VAL("2.13E+2")) = 213
 
 
 

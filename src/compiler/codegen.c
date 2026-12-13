@@ -4577,7 +4577,7 @@ static void writeASMData(FILE * out, CG_frag df, AS_dialect dialect)
                             }
                             break;
                         case Ty_single:
-                            fprintf(out, "    dc.l %d /* %f */\n", encode_ffp(c->u.f), c->u.f);
+                            fprintf(out, "    dc.l %d\n", encode_ffp(c->u.f));
                             break;
                         case Ty_string:
                             fprintf(out, "    .ascii \"%s\"\n", expand_escapes(c->u.s));
