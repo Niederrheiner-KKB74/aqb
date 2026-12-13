@@ -16,6 +16,10 @@
 #include <clib/utility_protos.h>
 #include <inline/utility.h>
 
+#define AQ_DECIMAL_DIGITS 96
+#define AQ_DECIMAL_NEGATIVE_ORDER 20
+#include "../../decimal.h"
+
 #define MAXBUF 40
 
 extern struct UtilityBase   *UtilityBase;
@@ -474,6 +478,18 @@ static SHORT normalizeFloat(FLOAT *value)
 
 void _astr_ftoa_ext(FLOAT value, UBYTE *buf, BOOL leading_space, BOOL positive_sign)
 {
+    union { FLOAT value; uint32_t bits; } encoded = { .value = value };
+    if ((encoded.bits & 0xffffff7f) == 0x80000001)
+    {
+        static const UBYTE minimum[] = "5.421010862e-20";
+        if (encoded.bits & 0x80)
+            *buf++ = '-';
+        else if (positive_sign || leading_space)
+            *buf++ = positive_sign ? '+' : ' ';
+        CopyMem((APTR)minimum, buf, sizeof(minimum));
+        return;
+    }
+
     BOOL negative = FALSE;
 
     if (SPTst(value) < 0)
@@ -846,8 +862,83 @@ ULONG VALULNG_ (UBYTE *s)
     return (ULONG) _str2i4_(s, len, base);
 }
 
+static FLOAT decimalToFFP(const UBYTE *str, LONG len)
+{
+    uint32_t sign = 0;
+    if (len && (*str == '+' || *str == '-'))
+    {
+        if (*str == '-')
+            sign = 0x80;
+        str++;
+        len--;
+    }
+
+    AQ_decimal number;
+    AQ_decimalInit(&number);
+    BOOL fractional = FALSE;
+    while (len)
+    {
+        if (*str >= '0' && *str <= '9')
+            AQ_decimalDigit(&number, *str - '0', fractional);
+        else if (*str == '.' && !fractional)
+            fractional = TRUE;
+        else
+            break;
+        str++;
+        len--;
+    }
+
+    if (len && (*str == 'e' || *str == 'E'))
+    {
+        str++;
+        len--;
+        BOOL negative = FALSE;
+        if (len && (*str == '+' || *str == '-'))
+        {
+            negative = *str == '-';
+            str++;
+            len--;
+        }
+        int64_t exponent = 0;
+        while (len && *str >= '0' && *str <= '9')
+        {
+            exponent = AQ_decimalExponentDigit(exponent, *str - '0');
+            str++;
+            len--;
+        }
+        number.scale += negative ? -exponent : exponent;
+    }
+
+    union { uint32_t bits; FLOAT value; } result = {0};
+    int64_t order = number.digits + number.scale;
+    if (!number.digits || order < -19)
+        return result.value;
+    if (order > 19)
+    {
+        result.bits = 0xffffff7f | sign;
+        return result.value;
+    }
+
+    AQ_decimalInt divisor;
+    int exponent = AQ_decimalNormalize(&number, &divisor) + 65;
+    uint32_t mantissa = AQ_decimalSignificand(&number, &divisor, 24, FALSE).low;
+    if (mantissa == 0x1000000)
+    {
+        mantissa >>= 1;
+        exponent++;
+    }
+    if (exponent > 127)
+        result.bits = 0xffffff7f | sign;
+    else if (exponent > 0)
+        result.bits = (mantissa << 8) | sign | exponent;
+    return result.value;
+}
+
 FLOAT _str2f_ (UBYTE *str, LONG len, LONG base)
 {
+    if (base == 10)
+        return decimalToFFP(str, len);
+
     LONG v = 0;
     BOOL negative = FALSE;
 
@@ -881,20 +972,6 @@ FLOAT _str2f_ (UBYTE *str, LONG len, LONG base)
                 else
                     break;
                 v = (v * 16) + c;
-                str++; len--;
-            }
-            break;
-
-        /* dec */
-        case 10:
-            while (len)
-            {
-                c = *str;
-                if ((c >= 48) && (c <= 57))         // 0-9
-                    c -= 48;
-                else
-                    break;
-                v = (v * 10) + c;
                 str++; len--;
             }
             break;
@@ -955,21 +1032,6 @@ FLOAT _str2f_ (UBYTE *str, LONG len, LONG base)
                     else if ((c >= 65) && (c <= 70))    // A-F
                         c -= 55;
                     else if ((c >= 48) && (c <= 57))    // 0-9
-                        c -= 48;
-                    else
-                        break;
-                    f = SPAdd(f, SPMul(SPFlt(c), frac));
-                    frac = SPDiv(fBase, frac);
-                    str++; len--;
-                }
-                break;
-
-            /* dec */
-            case 10:
-                while (len)
-                {
-                    c = *str;
-                    if ((c >= 48) && (c <= 57))         // 0-9
                         c -= 48;
                     else
                         break;
