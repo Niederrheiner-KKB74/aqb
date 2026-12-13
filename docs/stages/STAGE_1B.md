@@ -32,3 +32,7 @@ Die Folgeprüfung deckt Editor-Breakpoints und Fortsetzen im High Fast RAM ab. S
 ## FFP, Grafik und Geräte nach PR #2
 
 Die AGA-, Timer-, Audio- und DOS-Tests bestanden. Die FFP-Prüfung reproduzierte Fehler bei der negativen Potenz, der Dezimalausgabe und bei der Subtraktion zweier benachbarter Werte. [Laufzeitprotokoll](STAGE_1B_RUNTIME.md)
+
+## Sekundäre Plattformmatrix nach PR #4
+
+AmigaOS 3.1 startete mit 68000 bis 68040. OCS, ECS, AGA und 8-Bit-RTG bestanden die Grafikprüfungen. Die FFP-Suite und die 16-Bit-RTG-Pixelrückgabe zeigten Abweichungen. [Matrix und Laufzeitprotokoll](STAGE_1B_MATRIX.md)
