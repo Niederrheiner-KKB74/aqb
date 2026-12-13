@@ -1300,14 +1300,36 @@ static void emitUnaryOpJsr(AS_instrList code, S_pos pos, CG_frame frame, string 
 
 static void emitRegCall(AS_instrList code, S_pos pos, string strName, int lvo, CG_ral ral, Ty_ty resty, CG_item *res)
 {
-    // move args into their associated registers:
-
     Temp_tempSet argTempSet = NULL;
-    bool bAdded;
-    for (;ral;ral = ral->next)
+    unsigned savedRegs = 0;
+    for (CG_ral a = ral; a; a = a->next)
     {
-        AS_instrListAppend (code, AS_Instr(pos, AS_MOVE_AnDn_AnDn, Temp_w_L, ral->arg, ral->reg));                    // move.l   arg, reg
-        argTempSet = Temp_tempSetAdd (argTempSet, ral->reg, &bAdded);
+        bool added;
+        argTempSet = Temp_tempSetAdd(argTempSet, a->reg, &added);
+        if (Temp_tempSetContains(AS_calleesaves(), a->reg))
+            savedRegs |= 1U << Temp_num(a->reg);
+    }
+
+    if (savedRegs)
+    {
+        // A fixed argument register can also contain an allocated temporary.
+        // Save its old value and stage every argument before loading any register.
+        AS_instrListAppend(code, AS_InstrEx(pos, AS_MOVEM_Rs_PDsp, Temp_w_L, NULL, NULL, NULL, savedRegs, NULL));
+
+        CG_ral pushOrder = NULL;
+        for (CG_ral a = ral; a; a = a->next)
+            pushOrder = CG_RAL(a->arg, a->reg, pushOrder);
+        for (CG_ral a = pushOrder; a; a = a->next)
+            AS_instrListAppend(code, AS_Instr(pos, AS_MOVE_AnDn_PDsp, Temp_w_L, a->arg, NULL));
+
+        // MOVEM writes the physical register while its previous value is saved.
+        for (CG_ral a = ral; a; a = a->next)
+            AS_instrListAppend(code, AS_InstrEx(pos, AS_MOVEM_spPI_Rs, Temp_w_L, NULL, NULL, NULL, 1U << Temp_num(a->reg), NULL));
+    }
+    else
+    {
+        for (CG_ral a = ral; a; a = a->next)
+            AS_instrListAppend(code, AS_Instr(pos, AS_MOVE_AnDn_AnDn, Temp_w_L, a->arg, a->reg));
     }
 
     if (lvo)
@@ -1324,6 +1346,9 @@ static void emitRegCall(AS_instrList code, S_pos pos, string strName, int lvo, C
         AS_instrListAppend (code, AS_InstrEx2(pos, AS_JSR_Label, Temp_w_NONE, NULL, NULL,                             // jsr     name
                                               0, 0, Temp_namedlabel(strName), AS_callersaves(), argTempSet));
     }
+
+    if (savedRegs)
+        AS_instrListAppend(code, AS_InstrEx(pos, AS_MOVEM_spPI_Rs, Temp_w_L, NULL, NULL, NULL, savedRegs, NULL));
 
     if (res)
     {
