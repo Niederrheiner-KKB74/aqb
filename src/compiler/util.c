@@ -431,32 +431,33 @@ bool str2int(string str, int *i)
 }
 
 
-uint32_t encode_ffp(float f)
+uint32_t encode_ffp(double value)
 {
-    uint32_t  res, fl;
-    uint32_t *fp = (uint32_t *) &f;
+    union { double value; uint64_t bits; } ieee = { .value = value };
+    uint32_t sign = (ieee.bits >> 56) & 0x80;
+    unsigned binaryExponent = (ieee.bits >> 52) & 0x7ff;
+    int exponent = (int)binaryExponent - 1023 + 65;
+    uint32_t mantissa = 0x800000 | ((ieee.bits >> 29) & 0x7fffff);
+    uint32_t remainder = ieee.bits & 0x1fffffff;
 
-	fl = *fp;
+    // Round the IEEE binary64 mantissa to FFP's 24 bits, with ties to even.
+    // Avoid the platform's intermediate conversion to IEEE single precision.
+    if (remainder > 0x10000000 || (remainder == 0x10000000 && (mantissa & 1)))
+    {
+        if (++mantissa == 0x1000000)
+        {
+            mantissa >>= 1;
+            exponent++;
+        }
+    }
 
-    if (f==0.0)
+    if (exponent <= 0 ||
+        (binaryExponent == 0x7ff && (ieee.bits & UINT64_C(0x000fffffffffffff))))
         return 0;
+    if (exponent > 127)
+        return 0xffffff7f | sign;
 
-    // exponent
-    res = (fl & 0x7F800000) >> 23;
-    res = res - 126 + 0x40;
-
-	// overflow
-    if ((char) res < 0)
-        return res;
-
-	// mantissa
-    res |= (fl << 8) | 0x80000000;
-
-	// sign
-    if (f < 0)
-        res |= 0x00000080;
-
-    return res;
+    return (mantissa << 8) | sign | exponent;
 }
 
 float decode_ffp(uint32_t fl)

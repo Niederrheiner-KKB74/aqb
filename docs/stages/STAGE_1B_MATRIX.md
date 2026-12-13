@@ -2,6 +2,8 @@
 
 Am 13. Dezember 2026 liefen unter AmigaOS 3.1 der AQB-CLI-Start, ein kompiliertes BASIC-Programm, der DOS-Dateitest sowie Timer- und Audioanforderungen auf allen fünf geprüften CPU-Stufen. OCS, ECS, AGA und Picasso96 mit acht Bit bestanden die Grafikprüfungen. Picasso96 mit 16 Bit stellte die Testgrafik dar, lieferte an mehreren Stellen aber abweichende Werte beim Pixelrücklesen. Drei FFP-Programme scheiterten in allen Profilen an denselben Assertions.
 
+Dieses Protokoll dokumentiert den Ausgangsstand. Die behobenen FFP- und 16-Bit-RTG-Fälle wurden in der [Wiederholungsprüfung](STAGE_1B_OS31_FIX.md) bestätigt.
+
 ## Teststand
 
 - WinUAE `6.0.0`, Workbench `40.42`, `workbench.library 40.5`, `graphics.library 40.24`, `mathffp.library 40.1` und `mathtrans.library 37.1`. Die Gäste verwendeten separate beschreibbare Kopien einer lokal vorhandenen Workbench-3.1-Installation und ein eigenes Testvolume. [Workbench-Versionen](https://www.amigawiki.org/doku.php?id=en%3Asystem%3Aoverview_workbench_versions)

@@ -10,7 +10,7 @@ Die Build-Prüfung steht im [Protokoll von Stage 1a](stages/STAGE_1A.md). Für A
 
 Für AmigaOS 3.2 und 68060 wurde in Stage 1a kein Ausführungsfehler reproduziert. Das Versionsfeld des ursprünglichen Distributionsskripts weicht nachweislich von der Compilerversion ab. Build- und CLI-Befunde stehen im [Stage-Protokoll](stages/STAGE_1A.md). Die FFP-Laufzeitprüfung in Stage 1b reproduzierte Fehler bei der negativen Potenz, der Dezimalausgabe und der Subtraktion benachbarter Werte. Die drei Fälle wurden in AQB korrigiert und auf demselben 68060-Profil erfolgreich erneut geprüft. [FFP-Korrektur und Wiederholungsprüfung](stages/STAGE_1B_FFP.md)
 
-Unter AmigaOS 3.1 scheiterten drei FFP-Programme auf jeder geprüften CPU-Stufe an Assertions. Auf dem 16-Bit-Picasso96-Screen lieferte das Rücklesen über `POINT` abweichende Werte. Der 8-Bit-Modus bestand. [Nachweise und Abgrenzung](stages/STAGE_1B_MATRIX.md)
+Die sekundäre Matrix reproduzierte drei FFP-Assertionsfehler unter AmigaOS 3.1 und eine abweichende Pixelrückgabe bei 16-Bit-Picasso96. Die Korrekturen bestanden die Wiederholungsprüfung auf allen fünf CPU-Stufen, im 16-Bit-RTG-Modus und im 8-Bit-Kontrollmodus. [Korrekturen und Wiederholungsprüfung](stages/STAGE_1B_OS31_FIX.md)
 
 ## Potenzielle Risiken aus der statischen Prüfung
 

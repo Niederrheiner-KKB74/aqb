@@ -1,6 +1,6 @@
 #include <ctype.h>
 #include <stdint.h>
-#include <math.h>
+#include <float.h>
 
 #include "scanner.h"
 #include "util.h"
@@ -182,6 +182,22 @@ static bool get_digit(int *digit, int base)
     return TRUE;
 }
 
+// The exponent is integral, so a sequence of multiplications is sufficient.
+static double radixPower(int base, unsigned exponent)
+{
+    double result = 1.0;
+    double factor = base;
+    while (exponent)
+    {
+        if (exponent & 1)
+            result *= factor;
+        exponent >>= 1;
+        if (exponent)
+            factor *= factor;
+    }
+    return result;
+}
+
 static S_tkn number(int base, S_tkn tkn, bool dp)
 {
     int    d;
@@ -208,17 +224,21 @@ static S_tkn number(int base, S_tkn tkn, bool dp)
     {
         if (dp || (g_ch == '.'))
         {
-            double m = 1.0 / base;
+            double numerator = 0.0;
+            double denominator = 1.0;
             tkn->kind = S_FNUM;
-            tkn->u.literal.fnum = tkn->u.literal.inum;
             if (!dp)
                 getch();
             while (get_digit(&d, base))
             {
-                tkn->u.literal.fnum += ((double) d) * m;
-                m /= base;
+                if (denominator < DBL_MAX / base)
+                {
+                    numerator = numerator * base + d;
+                    denominator *= base;
+                }
                 getch();
             }
+            tkn->u.literal.fnum = tkn->u.literal.inum + numerator / denominator;
         }
         if ( (g_ch == 'e') || (g_ch == 'E') )
         {
@@ -239,15 +259,22 @@ static S_tkn number(int base, S_tkn tkn, bool dp)
                if (g_ch=='+')
                 getch();
             }
-            int e = 0;
+            unsigned exponent = 0;
             while (get_digit(&d, base))
             {
-                e = d + e*base;
+                // Anything past this point is outside the emitted SINGLE range.
+                if (exponent < 2048)
+                    exponent = exponent * base + d;
                 getch();
             }
-            if (negative)
-                e = -1 * e;
-            tkn->u.literal.fnum *= pow(base, e);
+            if (exponent && tkn->u.literal.fnum != 0.0)
+            {
+                double scale = radixPower(base, exponent);
+                if (negative)
+                    tkn->u.literal.fnum /= scale;
+                else
+                    tkn->u.literal.fnum *= scale;
+            }
         }
     }
 
