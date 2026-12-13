@@ -24,3 +24,7 @@ Der Debugger-Smoke-Test deckt `BREAK`, Quellzeile, Stacktrace und Fortsetzen ab.
 ## Git-Stand
 
 PR #1 wurde mit Merge-Commit `52a291310b570009b2febea869150ddb724de7b0` in `master` aufgenommen. `stage/1b-winuae-validation` zweigt von diesem Merge-Commit ab. Für diese Prüfung waren keine Änderungen am AQB-Quellcode nötig.
+
+## Folgeprüfung mit aktiven Caches
+
+Die Folgeprüfung deckt Editor-Breakpoints und Fortsetzen im High Fast RAM ab. Single-Step am Editor-Breakpoint meldete einen erneuten Halt an derselben Adresse. [Debugger-Testprotokoll](STAGE_1B_DEBUGGER.md)
