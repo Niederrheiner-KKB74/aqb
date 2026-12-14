@@ -146,6 +146,7 @@ struct UI_view_
 };
 
 static struct Window         *g_win               = NULL;
+static struct Screen         *g_fallbackScreen    = NULL;
 static struct RastPort       *g_rp                = NULL;
 static bool                   g_rtg_mode          = TRUE;
 static struct MsgPort        *g_debugPort         = NULL;
@@ -495,7 +496,10 @@ void UI_bell (void)
 
 void UI_toFront(void)
 {
-    WBenchToFront();
+    if (g_fallbackScreen)
+        ScreenToFront(g_fallbackScreen);
+    else
+        WBenchToFront();
     WindowToFront(g_win);
     ActivateWindow(g_win);
 }
@@ -1328,7 +1332,7 @@ bool UI_FindReq (char *buf, uint16_t buf_len, bool *matchCase, bool *wholeWord, 
                                     WA_IDCMP,       IDCMP_RAWKEY | IDCMP_CLOSEWINDOW | IDCMP_GADGETUP,
                                     // FIXME WA_Flags,       ,
                                     // FIXME WA_AutoAdjust,  TRUE,
-                                    // FIXME WA_CustomScreen,screen,
+                                    g_fallbackScreen ? WA_CustomScreen : TAG_IGNORE, g_fallbackScreen,
                                     WA_Title,         (ULONG) "Find...",
                                     WA_SmartRefresh,  TRUE,
                                     WA_Activate,      TRUE,
@@ -1500,6 +1504,8 @@ void UI_deinit(void)
     FreeGadgets(g_glist);
 	if (g_vi)
 		FreeVisualInfo(g_vi);
+    if (g_fallbackScreen)
+        CloseScreen(g_fallbackScreen);
     if (g_debugPort)
         ASUP_delete_port(g_debugPort);
     if (ConsoleDevice)
@@ -1575,30 +1581,50 @@ static ULONG preferredWorkbenchMode(void)
     return mode;
 }
 
-static struct Screen *lockEditorScreen(void)
+static struct Screen *acquireEditorScreen(void)
 {
-    if (isWorkbenchStartup())
+    if (!isWorkbenchStartup())
+        return LockPubScreen(NULL);
+
+    ULONG mode = preferredWorkbenchMode();
+    if (mode == INVALID_ID)
+        return LockPubScreen(NULL);
+
+    if (!ModeNotAvailable(mode))
     {
-        ULONG mode = preferredWorkbenchMode();
-        if (mode != INVALID_ID && !ModeNotAvailable(mode))
+        /* IPrefs can only replace the provisional screen without visitors. */
+        for (unsigned attempt = 0; attempt < 50; ++attempt)
         {
-            /* IPrefs needs to close the provisional Workbench screen to apply
-               the saved mode. Never keep a visitor lock while waiting for it. */
-            for (unsigned attempt = 0; attempt < 50; ++attempt)
+            struct Screen *screen = LockPubScreen((STRPTR)"Workbench");
+            if (screen)
             {
-                struct Screen *screen = LockPubScreen((STRPTR)"Workbench");
-                if (screen)
-                {
-                    if (GetVPModeID(&screen->ViewPort) == mode)
-                        return screen;
-                    UnlockPubScreen(NULL, screen);
-                }
-                Delay(5);
+                if (GetVPModeID(&screen->ViewPort) == mode)
+                    return screen;
+                UnlockPubScreen(NULL, screen);
             }
-            LOG_printf(LOG_DEBUG, "WBStartup: timed out waiting for screen mode 0x%08lx\n", mode);
+            Delay(5);
         }
+        LOG_printf(LOG_DEBUG, "WBStartup: timed out waiting for screen mode 0x%08lx\n", mode);
     }
-    return LockPubScreen(NULL);
+
+    /* A pending screen reset can outlive the wait or reject the saved mode.
+       Keep the editor usable without holding the Workbench screen open. */
+    static UWORD pens[] = { (UWORD)~0 };
+    g_fallbackScreen = OpenScreenTags(NULL,
+                                     SA_DisplayID, HIRES_KEY,
+                                     SA_Depth,     2,
+                                     SA_Overscan,  OSCAN_TEXT,
+                                     SA_Pens,      (ULONG)pens,
+                                     SA_Font,      (ULONG)&g_topaz80Attr,
+                                     SA_Title,     (ULONG)"AQB",
+                                     TAG_DONE);
+    return g_fallbackScreen;
+}
+
+static void releaseEditorScreen(struct Screen *screen)
+{
+    if (screen != g_fallbackScreen)
+        UnlockPubScreen(NULL, screen);
 }
 
 bool UI_init (void)
@@ -1633,9 +1659,9 @@ bool UI_init (void)
 
     strncpy (aqb_help, aqb_home, PATH_MAX);
 
-    struct Screen *sc = lockEditorScreen();
+    struct Screen *sc = acquireEditorScreen();
     if (!sc)
-         cleanexit("Failed to lock default public screen", RETURN_FAIL);
+         cleanexit("Failed to obtain an editor screen", RETURN_FAIL);
 
 	// determine screen size
 	ULONG mid = GetVPModeID(&sc->ViewPort);
@@ -1643,7 +1669,7 @@ bool UI_init (void)
 	struct DimensionInfo di;
 	if (!GetDisplayInfoData(NULL, (APTR)&di, sizeof(di), DTAG_DIMS, mid))
 	{
-		UnlockPubScreen(NULL, sc);
+		releaseEditorScreen(sc);
 		cleanexit("Failed to retrieve display info data", RETURN_FAIL);
 	}
 
@@ -1661,7 +1687,7 @@ bool UI_init (void)
 
     // open a full screen window
     if (!(g_win = OpenWindowTags(NULL,
-                                 WA_PubScreen,     sc,
+                                 g_fallbackScreen ? WA_CustomScreen : WA_PubScreen, sc,
                                  WA_Top,           sc->BarHeight+1,
                                  WA_Width,         visWidth,
                                  WA_Height,        visHeight-sc->BarHeight-1,
@@ -1681,9 +1707,10 @@ bool UI_init (void)
                                  WA_MaxHeight,     visHeight,
                                  WA_NewLookMenus,  TRUE)))
     {
-        UnlockPubScreen(NULL, sc);
+        releaseEditorScreen(sc);
         cleanexit("Can't open window", RETURN_FAIL);
     }
+    releaseEditorScreen(sc);
 
     LOG_printf (LOG_DEBUG, "UI_init window opened.\n");
 
@@ -1731,8 +1758,6 @@ bool UI_init (void)
 	{
         _fontConv (font, (UBYTE*) g_fontData);
 	}
-
-    UnlockPubScreen(NULL, sc);
 
     g_views[UI_viewEditor]    = UI_View(depth, visWidth, /* scrollable=*/ FALSE);
     g_views[UI_viewStatusBar] = UI_View(depth, visWidth, /* scrollable=*/ FALSE);
