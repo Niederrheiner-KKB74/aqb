@@ -385,11 +385,12 @@ static uint32_t ffpDecimalDigits(uint32_t bits, int *exponent)
         AQ_decimalMultiply(&numerator, 10, 0);
         --*exponent;
     }
-    AQ_decimalInt next = denominator;
+    AQ_decimalInt next;
+    CopyMem(&denominator, &next, sizeof(next));
     AQ_decimalMultiply(&next, 10, 0);
     while (AQ_decimalCompare(&numerator, &next) >= 0)
     {
-        denominator = next;
+        CopyMem(&next, &denominator, sizeof(denominator));
         AQ_decimalMultiply(&next, 10, 0);
         ++*exponent;
     }
