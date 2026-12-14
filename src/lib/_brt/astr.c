@@ -457,8 +457,8 @@ void _astr_ftoa_ext(FLOAT value, UBYTE *buf, BOOL leading_space, BOOL positive_s
         *buf++ = '.';
         for (int place = point; place < 0; ++place)
             *buf++ = '0';
-        for (; digit < length; ++digit)
-            *buf++ = digits[digit];
+        CopyMem(digits + digit, buf, length - digit);
+        buf += length - digit;
     }
 
     if (scientific)
