@@ -32,6 +32,8 @@ Die akzeptierten Abweichungen bei BOBs mit zusätzlicher Ziel-Bitplane und bei `
 
 Die Hardwareprüfung aus Stage 2 wird übernommen. Solange geeignete Amiga-Rechner fehlen, laufen die Prüfungen im Emulator. Der offene Hardwarepunkt hindert den Emulatorabschluss nicht. Sobald Rechner verfügbar sind, zuerst auf 68000/OCS und danach auf 68060 mit AmigaOS 3.2 den CLI- und Workbench-Start, einen FFP-Referenzlauf, einen Grafiktest und einen kurzen Debugger-Lauf mit F9, F10 und Fortsetzen prüfen. Unter 68060 die Cache-Einstellung und Lage des Fast RAM erfassen. Bei verfügbarer RTG-Hardware zusätzlich Treiber, Pixelformat und aktive Display-ID protokollieren. [Offene Hardwarelaufmatrix](STAGE_2_ABSCHLUSS.md#offene-prüfung-auf-echter-hardware)
 
+**Emulatorprüfungen abgeschlossen am 14. Dezember 2026.** Der Abschlussbericht dokumentiert P0, die P1-Korrekturen und die Entscheidung zu P2. Die Hardwareprüfung P2.8 bleibt offen. [Stage-3-Abschlussbericht](STAGE_3_ABSCHLUSS.md)
+
 ## Abschlusskriterien
 
 Der Emulatorabschnitt kann abgeschlossen werden, wenn P0 mit dem gemeinsamen Build bestanden ist und die P1-Fälle einen belegten Status haben. Nach einem Fix den betroffenen Fall und mindestens ein Kontrollprofil erneut ausführen. Der Abschlussbericht verweist auf Build, Matrix, Messwerte, akzeptierte Befunde und fehlende Hardware. Für Hardware wird je Rechner ein eigener Ergebnisnachweis ergänzt.
