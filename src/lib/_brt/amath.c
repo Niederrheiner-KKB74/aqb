@@ -4,11 +4,17 @@
 #include <exec/types.h>
 #include <inttypes.h>
 
+#include <clib/exec_protos.h>
+#include <inline/exec.h>
+
 #include <clib/mathffp_protos.h>
 #include <inline/mathffp.h>
 
 #include <clib/mathtrans_protos.h>
 #include <inline/mathtrans.h>
+
+#include <clib/mathieeedoubtrans_protos.h>
+#include <inline/mathieeedoubtrans.h>
 
 static FLOAT g_one, g_one_half, g_zero, g_65535, g_100;
 
@@ -409,6 +415,43 @@ FLOAT __aqb_or_single(FLOAT af, FLOAT bf)
     return SPFlt(a | b);
 }
 
+static DOUBLE ffpToDouble(uint32_t bits)
+{
+    unsigned exponent = bits & 127;
+    if (!exponent)
+        return 0.0;
+    union { DOUBLE value; uint64_t bits; } ieee;
+    ieee.bits = ((uint64_t)(bits & 128) << 56)
+              | ((uint64_t)(exponent + 958) << 52)
+              | ((uint64_t)((bits >> 8) & 0x7fffff) << 29);
+    return ieee.value;
+}
+
+static FLOAT positiveDoubleToFFP(DOUBLE value)
+{
+    union { DOUBLE value; uint64_t bits; } ieee = { .value = value };
+    union { FLOAT value; uint32_t bits; } ffp = { .bits = 0 };
+    int exponent = (int)((ieee.bits >> 52) & 0x7ff) - 958;
+    if (exponent < 0)
+        return ffp.value;
+
+    uint32_t mantissa = 0x800000 | ((uint32_t)(ieee.bits >> 29) & 0x7fffff);
+    uint32_t remainder = (uint32_t)ieee.bits & 0x1fffffff;
+    if (remainder > 0x10000000 || (remainder == 0x10000000 && (mantissa & 1)))
+        ++mantissa;
+    if (mantissa == 0x1000000)
+    {
+        mantissa >>= 1;
+        ++exponent;
+    }
+
+    if (exponent > 127)
+        ffp.bits = 0xffffff7f;
+    else if (exponent > 0)
+        ffp.bits = (mantissa << 8) | exponent;
+    return ffp.value;
+}
+
 FLOAT __pow_single(FLOAT base, FLOAT exp)
 {
     union { FLOAT value; uint32_t bits; } encodedExp = { .value = exp };
@@ -434,6 +477,19 @@ FLOAT __pow_single(FLOAT base, FLOAT exp)
                     base = SPMul(base, base);
             }
             return result;
+        }
+    }
+    union { FLOAT value; uint32_t bits; } encodedBase = { .value = base };
+    if (!(encodedBase.bits & 128) && (encodedBase.bits & 127))
+    {
+        /* FFP SPPow can underflow internally even for a representable result.
+           Evaluate on IEEE doubles and round only when converting back. */
+        struct Library *MathIeeeDoubTransBase = OpenLibrary((CONST_STRPTR)"mathieeedoubtrans.library", 37);
+        if (MathIeeeDoubTransBase)
+        {
+            DOUBLE result = IEEEDPPow(ffpToDouble(encodedExp.bits), ffpToDouble(encodedBase.bits));
+            CloseLibrary(MathIeeeDoubTransBase);
+            return positiveDoubleToFFP(result);
         }
     }
     return SPPow(exp, base);
