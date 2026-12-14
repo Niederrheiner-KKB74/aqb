@@ -22,7 +22,7 @@
 
 ## P2 – RTG-Abdeckung ergänzen
 
-5. **Weitere Picasso-IV-Auflösungen gestaffelt prüfen.** Mit je einem kleinen und großen verfügbaren CLUT8- und HiColor-Modus beginnen. Anschließend die übrigen der 35 in Stage 2 inventarisierten CLUT8-/HiColor-Display-IDs prüfen. Dieselben Proben für `PSET`, `PUT`, `POINT`, maskierte Teilbilder und Fenster-Clipping einsetzen. Vor jedem Lauf die tatsächlich aktive Display-ID und das Pixelformat erfassen. **Abnahme:** Für jede ausgeführte Display-ID liegen Soll-Ist-Werte vor. Verfügbarkeits- oder Speichergrenzen stehen mit dem betroffenen Modus im Protokoll. [Picasso-IV-Inventur](STAGE_2_RTG_XOR_PICASSO_IV_P2.md#p1--zweiter-rtg-treiber)
+5. **Die zusätzliche Picasso-IV-Testmatrix entfällt.** Der Projektverantwortliche hat P2 am 14. Dezember 2026 aus dem Prüfumfang genommen. Die bisherigen Emulatorergebnisse reichen für den alltäglichen Einsatz aus. Die Ergebnisse der bereits geprüften Picasso-IV-Modi bleiben dokumentiert. [Bisherige Picasso-IV-Prüfungen](STAGE_2_RTG_XOR_PICASSO_IV_P2.md)
 
 Die akzeptierten Abweichungen bei BOBs mit zusätzlicher Ziel-Bitplane und bei `INTERNAL_SERIAL` zwischen zwei WinUAE-Instanzen bleiben als bekannte Befunde im Ergebnisprotokoll. Die Stage-3-Abnahme verwendet dafür die bereits bestandenen Vergleichsfälle. [P2-Befunde](STAGE_2_P2_INTERACTIVE_DEVICES.md) · [Freigabe der Befunde](https://github.com/Niederrheiner-KKB74/aqb/pull/24)
 
@@ -32,4 +32,4 @@ Die Hardwareprüfung aus Stage 2 wird übernommen. Solange geeignete Amiga-Rechn
 
 ## Abschlusskriterien
 
-Der Emulatorabschnitt kann abgeschlossen werden, wenn P0 mit dem gemeinsamen Build bestanden ist und die geplanten P1-/P2-Fälle jeweils einen belegten Status haben. Nach einem Fix den betroffenen Fall und mindestens ein Kontrollprofil erneut ausführen. Der Abschlussbericht verweist auf Build, Matrix, Messwerte, akzeptierte Befunde und fehlende Hardware. Für Hardware wird je Rechner ein eigener Ergebnisnachweis ergänzt.
+Der Emulatorabschnitt kann abgeschlossen werden, wenn P0 mit dem gemeinsamen Build bestanden ist und die P1-Fälle einen belegten Status haben. Nach einem Fix den betroffenen Fall und mindestens ein Kontrollprofil erneut ausführen. Der Abschlussbericht verweist auf Build, Matrix, Messwerte, akzeptierte Befunde und fehlende Hardware. Für Hardware wird je Rechner ein eigener Ergebnisnachweis ergänzt.
