@@ -367,230 +367,108 @@ UBYTE *__astr_concat (const UBYTE *a, const UBYTE *b)
     return str2;
 }
 
-/*
- * Lightweight float to string conversion
- *
- * source: https://blog.benoitblanchon.fr/lightweight-float-to-string/
- * author: Benoit Blanchon
- */
+static FLOAT g_0, g_1, g_m1, g_10;
 
-/* Motorola FFP format
- _____________________________________________
-|                                             |
-| MMMMMMMM    MMMMMMMM    MMMMMMMM    EEEEEEE |
-| 31          23          15          7       |
-|_____________________________________________|
-*/
-
-static FLOAT g_positiveExpThreshold;
-static FLOAT g_negativeExpThreshold;
-static FLOAT g_1e16, g_1e8, g_1e4, g_1e2, g_1e1, g_1e9, g_0, g_1, g_10;
-static FLOAT g_1en15, g_1en7, g_1en3, g_1en1, g_05, g_m1;
-
-// normalizes the value between 1e-5 and 1e7 and returns the exponent
-static SHORT normalizeFloat(FLOAT *value)
+static uint32_t ffpDecimalDigits(uint32_t bits, int *exponent)
 {
-    if (SPTst(*value) == 0)
-        return 0;
+    uint32_t mantissa = bits >> 8;
+    AQ_decimalInt numerator = { .limb = { mantissa, mantissa >> 16 }, .size = 2 };
+    AQ_decimalInt denominator = { .limb = { 1 }, .size = 1 };
+    int shift = (int)(bits & 127) - 88;
+    AQ_decimalInt *scaled = shift < 0 ? &denominator : &numerator;
+    for (int i = 0, count = shift < 0 ? -shift : shift; i < count; ++i)
+        AQ_decimalMultiply(scaled, 2, 0);
 
-    SHORT exponent = 0;
-
-    DPRINTF("normalizeFloat: SPCmp(g_0, *value)=%d, SPCmp(g_negativeExpThreshold, *value)=%d\n",
-            SPCmp(g_0, *value),
-            SPCmp(g_negativeExpThreshold, *value));
-
-    if (SPCmp(*value, g_positiveExpThreshold) >= 0)
+    *exponent = 0;
+    while (AQ_decimalCompare(&numerator, &denominator) < 0)
     {
-        DPRINTF("normalizeFloat: >= g_positiveExpThreshold\n", exponent);
-        if (SPCmp (*value, g_1e16) > 0)
-        {
-            DPRINTF("normalizeFloat: *1\n");
-            *value = SPDiv (g_1e16, *value);
-            exponent += 16;
-        }
-        if (SPCmp (*value, g_1e8) > 0)
-        {
-            DPRINTF("normalizeFloat: *2, *value=%ld\n", SPFix(*value));
-            *value = SPDiv (g_1e8, *value);
-            DPRINTF("normalizeFloat: *2, -> *value=%ld\n", SPFix(*value));
-            exponent += 8;
-        }
-        if (SPCmp (*value, g_1e4) > 0)
-        {
-            DPRINTF("normalizeFloat: *3\n");
-            *value = SPDiv (g_1e4, *value);
-            exponent += 4;
-        }
-        if (SPCmp (*value, g_1e2) > 0)
-        {
-            DPRINTF("normalizeFloat: *4\n");
-            *value = SPDiv (g_1e2, *value);
-            exponent += 2;
-        }
-        if (SPCmp (*value, g_1e1) > 0)
-        {
-            DPRINTF("normalizeFloat: *5\n");
-            *value = SPDiv (g_1e1, *value);
-            exponent += 1;
-        }
+        AQ_decimalMultiply(&numerator, 10, 0);
+        --*exponent;
+    }
+    AQ_decimalInt next;
+    CopyMem(&denominator, &next, sizeof(next));
+    AQ_decimalMultiply(&next, 10, 0);
+    while (AQ_decimalCompare(&numerator, &next) >= 0)
+    {
+        CopyMem(&next, &denominator, sizeof(denominator));
+        AQ_decimalMultiply(&next, 10, 0);
+        ++*exponent;
     }
 
-    //if ( g_negativeExpThreshold <= *value )
-    if (SPCmp (*value, g_negativeExpThreshold) <= 0 )
+    /* Nine significant decimal digits round-trip a 24-bit significand. */
+    uint32_t digits = 0;
+    for (unsigned i = 0; i < 9; ++i)
     {
-        DPRINTF("normalizeFloat: _negativeExpThreshold\n", exponent);
-        if (SPCmp (g_1en15, *value)>0)
+        unsigned digit = 0;
+        while (AQ_decimalCompare(&numerator, &denominator) >= 0)
         {
-            DPRINTF("normalizeFloat: .1\n");
-            *value = SPMul (*value, g_1e16);
-            exponent -= 16;
+            AQ_decimalSubtract(&numerator, &denominator);
+            ++digit;
         }
-        if (SPCmp (g_1en7, *value)>0)
-        {
-            DPRINTF("normalizeFloat: .2\n");
-            *value = SPMul (*value, g_1e8);
-            exponent -= 8;
-        }
-        if (SPCmp (g_1en3, *value)>0)
-        {
-            DPRINTF("normalizeFloat: .3\n");
-            *value = SPMul (*value, g_1e4);
-            exponent -= 4;
-        }
-        if (SPCmp (g_1en1, *value)>0)
-        {
-            DPRINTF("normalizeFloat: .4\n");
-            *value = SPMul (*value, g_1e2);
-            exponent -= 2;
-        }
-        if (SPCmp (g_1, *value)>0)
-        {
-            DPRINTF("normalizeFloat: .5\n");
-            *value = SPMul (*value, g_1e1);
-            exponent -= 1;
-        }
+        digits = digits * 10 + digit;
+        if (i < 8)
+            AQ_decimalMultiply(&numerator, 10, 0);
     }
-
-    DPRINTF("normalizeFloat: exponent: %ld\n", exponent);
-
-    return exponent;
+    AQ_decimalMultiply(&numerator, 2, 0);
+    int halfway = AQ_decimalCompare(&numerator, &denominator);
+    if (halfway > 0 || (halfway == 0 && (digits & 1)))
+        ++digits;
+    if (digits == 1000000000)
+    {
+        digits = 100000000;
+        ++*exponent;
+    }
+    return digits;
 }
 
 void _astr_ftoa_ext(FLOAT value, UBYTE *buf, BOOL leading_space, BOOL positive_sign)
 {
     union { FLOAT value; uint32_t bits; } encoded = { .value = value };
-    if ((encoded.bits & 0xffffff7f) == 0x80000001)
+    BOOL nonzero = (encoded.bits & 127) != 0;
+    if (nonzero && (encoded.bits & 128))
+        *buf++ = '-';
+    else if (positive_sign || leading_space)
+        *buf++ = positive_sign ? '+' : ' ';
+
+    if (!nonzero)
     {
-        static const UBYTE minimum[] = "5.421010862e-20";
-        if (encoded.bits & 0x80)
-            *buf++ = '-';
-        else if (positive_sign || leading_space)
-            *buf++ = positive_sign ? '+' : ' ';
-        CopyMem((APTR)minimum, buf, sizeof(minimum));
+        *buf++ = '0';
+        *buf = 0;
         return;
     }
 
-    BOOL negative = FALSE;
+    int exponent;
+    uint32_t significand = ffpDecimalDigits(encoded.bits, &exponent);
+    UBYTE digits[10];
+    _astr_utoa_ext(significand, digits, 10, FALSE, FALSE);
+    int length = 9;
+    while (length > 1 && digits[length - 1] == '0')
+        --length;
 
-    if (SPTst(value) < 0)
+    BOOL scientific = exponent >= 7 || exponent < -5;
+    int point = scientific ? 1 : exponent + 1;
+    int digit = 0;
+    if (point <= 0)
+        *buf++ = '0';
+    for (; digit < point; ++digit)
+        *buf++ = digit < length ? digits[digit] : '0';
+    if (digit < length)
     {
-        value = SPAbs(value);
-        negative = TRUE;
-        DPRINTF("negative.\n");
+        *buf++ = '.';
+        for (int place = point; place < 0; ++place)
+            *buf++ = '0';
+        CopyMem(digits + digit, buf, length - digit);
+        buf += length - digit;
     }
 
-#ifdef ENABLE_DPRINTF
-    uint32_t *p = (uint32_t *)&value;
-    DPRINTF ("_astr_ftoa_ext: value=0x%08lx\n", *p);
-#endif
-
-    /*
-     * split float into integral part, decimal part and exponent
-     */
-
-    LONG integralPart;
-    ULONG decimalPart;
-    SHORT exponent;
-
-    exponent = normalizeFloat(&value);
-
-    integralPart = SPFix(value);
-    FLOAT remainder = value - SPFlt(integralPart);
-    DPRINTF ("integralPart: %ld\n", integralPart);
-
-    remainder = SPMul(remainder, g_1e9);
-    decimalPart = SPFix(remainder);
-    DPRINTF ("decimalPart: %ld\n", decimalPart);
-
-    // rounding
-    remainder -= SPFlt(decimalPart);
-    if (SPCmp(remainder, g_05) >= 0)
+    if (scientific)
     {
-        decimalPart = decimalPart + 1;
-        if (decimalPart >= 1000000000)
-        {
-            decimalPart = 0;
-            integralPart = integralPart + 1;
-            if ((exponent != 0) && (integralPart >= 10))
-            {
-                exponent = exponent + 1;
-                integralPart = 1;
-            }
-        }
-    }
-
-    /*
-     * produce ascii string
-     */
-
-    _astr_itoa_ext(integralPart, &buf[0], 10, /*leading_space=*/ leading_space || positive_sign ? TRUE : negative, /*positive_sign=*/FALSE);
-    if (negative)
-    {
-        buf[0] = '-';
+        *buf++ = 'e';
+        _astr_itoa_ext(exponent, buf, 10, FALSE, TRUE);
     }
     else
-    {
-        if (positive_sign)
-            buf[0] = '+';
-    }
-
-    if (decimalPart)
-    {
-        int width = 9;
-
-        // remove trailing zeros
-        while (width > 0 && decimalPart % 10 == 0)
-        {
-            decimalPart /= 10;
-            width--;
-        }
-
-        UBYTE buffer[16];
-        UBYTE *ptr = buffer + sizeof(buffer) - 1;
-
-        // write the string in reverse order
-        *ptr = 0;
-        while (width--)
-        {
-            *--ptr = decimalPart % 10 + '0';
-            decimalPart /= 10;
-        }
-        *--ptr = '.';
-
-        // and dump it in the right order
-        ULONG l = LEN_(buf);
-        CopyMem((APTR) ptr, (APTR) &buf[l], LEN_(ptr)+1);
-    }
-
-    if (exponent != 0)
-    {
-        ULONG l = LEN_(buf);
-        buf[l] = 'e'; buf[l+1] = '-';
-        _astr_itoa_ext(exponent, &buf[l+1], 10, /*leading_space=*/FALSE, /*positive_sign=*/TRUE);
-    }
+        *buf = 0;
 }
-
-
 void _astr_ftoa(FLOAT value, UBYTE *buf)
 {
     _astr_ftoa_ext (value, buf, /*leading_space=*/TRUE, /*positive_sign=*/FALSE);
@@ -1153,33 +1031,10 @@ void *memset (void *dst, register int c, register int n)
 #pragma GCC pop_options
 #endif
 
-// Keep calls to mathffp and mathtrans separate: both NDK inlines use A6.
-static FLOAT powerOfTen(LONG exponent)
-{
-    FLOAT power = SPFlt(exponent);
-    return SPPow(power, g_10);
-}
-
 void _astr_init(void)
 {
-    g_10    = SPFlt(10);
-    g_positiveExpThreshold = SPFlt(10000000l);
-    g_negativeExpThreshold = SPDiv(SPFlt(100000l), SPFlt(1));
-    g_1e16  = powerOfTen(16);
-    g_1e9   = SPFlt(1000000000L);
-    g_1e8   = powerOfTen(8);
-    g_1e4   = powerOfTen(4);
-    g_1e2   = powerOfTen(2);
-    g_1e1   = powerOfTen(1);
-    g_1     = SPFlt(1);
-    g_0     = SPFlt(0);
-    g_m1    = SPFlt(-1);
-
-    g_1en15 = powerOfTen(-15);
-    g_1en7  = powerOfTen(-7);
-    g_1en3  = powerOfTen(-3);
-    g_1en1  = powerOfTen(-1);
-
-    g_05    = SPDiv(SPFlt(2), SPFlt(1));
+    g_0 = SPFlt(0);
+    g_1 = SPFlt(1);
+    g_m1 = SPFlt(-1);
+    g_10 = SPFlt(10);
 }
-

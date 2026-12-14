@@ -71,6 +71,12 @@ decimalEdge = VAL("-5.421010862427522e-20")
 ASSERT PEEKL(CAST(ULONG, VARPTR(decimalEdge))) = &H80000081
 decimalEdge = VAL(STR$(decimalEdge))
 ASSERT PEEKL(CAST(ULONG, VARPTR(decimalEdge))) = &H80000081
+POKEL CAST(ULONG, VARPTR(decimalEdge)), &H80000101
+decimalEdge = VAL(STR$(decimalEdge))
+ASSERT PEEKL(CAST(ULONG, VARPTR(decimalEdge))) = &H80000101
+POKEL CAST(ULONG, VARPTR(decimalEdge)), &HFFFFFE7F
+decimalEdge = VAL(STR$(decimalEdge))
+ASSERT PEEKL(CAST(ULONG, VARPTR(decimalEdge))) = &HFFFFFE7F
 decimalEdge = VAL("6.25e-20")
 ASSERT PEEKL(CAST(ULONG, VARPTR(decimalEdge))) = &H9392EF01
 decimalEdge = VAL("0.625e-19")
@@ -83,5 +89,12 @@ decimalEdge = VAL("-1e9999999999")
 ASSERT PEEKL(CAST(ULONG, VARPTR(decimalEdge))) = &HFFFFFFFF
 decimalEdge = VAL("-1e-9999999999")
 ASSERT PEEKL(CAST(ULONG, VARPTR(decimalEdge))) = 0
+
+operand = 10.0
+POKEL CAST(ULONG, VARPTR(exponent)), &H980001C5
+DIM fractionalPower AS SINGLE = operand ^ exponent
+DIM powerWord AS ULONG = PEEKL(CAST(ULONG, VARPTR(fractionalPower)))
+ASSERT (powerWord AND &HFF) = &H01
+ASSERT powerWord >= &HEC1E0301 AND powerWord <= &HEC1E0B01
 
 PRINT "FFP REGRESSION PASS"

@@ -4,11 +4,17 @@
 #include <exec/types.h>
 #include <inttypes.h>
 
+#include <clib/exec_protos.h>
+#include <inline/exec.h>
+
 #include <clib/mathffp_protos.h>
 #include <inline/mathffp.h>
 
 #include <clib/mathtrans_protos.h>
 #include <inline/mathtrans.h>
+
+#include <clib/mathieeedoubbas_protos.h>
+#include <inline/mathieeedoubbas.h>
 
 static FLOAT g_one, g_one_half, g_zero, g_65535, g_100;
 
@@ -409,6 +415,95 @@ FLOAT __aqb_or_single(FLOAT af, FLOAT bf)
     return SPFlt(a | b);
 }
 
+static DOUBLE ffpToDouble(uint32_t bits)
+{
+    unsigned exponent = bits & 127;
+    if (!exponent)
+        return 0.0;
+    union { DOUBLE value; uint64_t bits; } ieee;
+    ieee.bits = ((uint64_t)(bits & 128) << 56)
+              | ((uint64_t)(exponent + 958) << 52)
+              | ((uint64_t)((bits >> 8) & 0x7fffff) << 29);
+    return ieee.value;
+}
+
+static FLOAT positiveDoubleToFFP(DOUBLE value)
+{
+    union { DOUBLE value; uint64_t bits; } ieee = { .value = value };
+    union { FLOAT value; uint32_t bits; } ffp = { .bits = 0 };
+    int exponent = (int)((ieee.bits >> 52) & 0x7ff) - 958;
+    if (exponent < 0)
+        return ffp.value;
+
+    uint32_t mantissa = 0x800000 | ((uint32_t)(ieee.bits >> 29) & 0x7fffff);
+    uint32_t remainder = (uint32_t)ieee.bits & 0x1fffffff;
+    if (remainder > 0x10000000 || (remainder == 0x10000000 && (mantissa & 1)))
+        ++mantissa;
+    if (mantissa == 0x1000000)
+    {
+        mantissa >>= 1;
+        ++exponent;
+    }
+
+    if (exponent > 127)
+        ffp.bits = 0xffffff7f;
+    else if (exponent > 0)
+        ffp.bits = (mantissa << 8) | exponent;
+    return ffp.value;
+}
+
+static DOUBLE positiveDoublePower(struct Library *MathIeeeDoubBasBase, uint32_t base, uint32_t exp)
+{
+    const DOUBLE ln2 = 0.69314718055994530942;
+    DOUBLE mantissa = ffpToDouble((base & 0xffffff00) | 65);
+    DOUBLE numerator = IEEEDPSub(mantissa, 1.0);
+    DOUBLE denominator = IEEEDPAdd(mantissa, 1.0);
+    DOUBLE z = IEEEDPDiv(numerator, denominator);
+    DOUBLE zSquared = IEEEDPMul(z, z);
+
+    /* ln(m) = 2 atanh((m-1)/(m+1)). For 1 <= m < 2, z <= 1/3. */
+    DOUBLE series = 0.0;
+    for (int i = 31; i > 0; i -= 2)
+    {
+        DOUBLE divisor = IEEEDPFlt(i);
+        DOUBLE term = IEEEDPDiv(1.0, divisor);
+        series = IEEEDPMul(series, zSquared);
+        series = IEEEDPAdd(term, series);
+    }
+    DOUBLE logMantissa = IEEEDPMul(z, series);
+    logMantissa = IEEEDPAdd(logMantissa, logMantissa);
+    DOUBLE log2Mantissa = IEEEDPDiv(logMantissa, ln2);
+    DOUBLE baseShift = IEEEDPFlt((int)(base & 127) - 65);
+    DOUBLE log2Base = IEEEDPAdd(baseShift, log2Mantissa);
+    DOUBLE exponent = ffpToDouble(exp);
+    DOUBLE power = IEEEDPMul(exponent, log2Base);
+
+    /* Bound the scale before converting it to an integer. */
+    if (IEEEDPCmp(power, 64.0) > 0)
+        return ffpToDouble(0xffffff7f);
+    if (IEEEDPCmp(power, -65.0) < 0)
+        return 0.0;
+
+    int scale = IEEEDPFix(power);
+    DOUBLE whole = IEEEDPFlt(scale);
+    DOUBLE fraction = IEEEDPSub(power, whole);
+    DOUBLE reduced = IEEEDPMul(fraction, ln2);
+
+    /* exp(reduced) by Horner's rule on [-ln(2), ln(2)]. */
+    series = 1.0;
+    for (int i = 16; i > 0; --i)
+    {
+        DOUBLE divisor = IEEEDPFlt(i);
+        DOUBLE term = IEEEDPMul(series, reduced);
+        term = IEEEDPDiv(term, divisor);
+        series = IEEEDPAdd(1.0, term);
+    }
+    union { DOUBLE value; uint64_t bits; } scaled = { .value = series };
+    unsigned biasedExponent = (int)(scaled.bits >> 52) + scale;
+    scaled.bits = (scaled.bits & UINT64_C(0xfffffffffffff)) | ((uint64_t)biasedExponent << 52);
+    return scaled.value;
+}
+
 FLOAT __pow_single(FLOAT base, FLOAT exp)
 {
     union { FLOAT value; uint32_t bits; } encodedExp = { .value = exp };
@@ -434,6 +529,19 @@ FLOAT __pow_single(FLOAT base, FLOAT exp)
                     base = SPMul(base, base);
             }
             return result;
+        }
+    }
+    union { FLOAT value; uint32_t bits; } encodedBase = { .value = base };
+    if (!(encodedBase.bits & 128) && (encodedBase.bits & 127))
+    {
+        /* Use only IEEE basic arithmetic to keep the transcendental
+           approximation the same with and without a 68882. */
+        struct Library *MathIeeeDoubBasBase = OpenLibrary((CONST_STRPTR)"mathieeedoubbas.library", 37);
+        if (MathIeeeDoubBasBase)
+        {
+            DOUBLE result = positiveDoublePower(MathIeeeDoubBasBase, encodedBase.bits, encodedExp.bits);
+            CloseLibrary(MathIeeeDoubBasBase);
+            return positiveDoubleToFFP(result);
         }
     }
     return SPPow(exp, base);
