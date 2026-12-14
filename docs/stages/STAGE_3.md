@@ -18,6 +18,8 @@
 
 **P1.3-Korrektur geprüft am 14. Dezember 2026.** Der eigene AQB-Ersatzbildschirm erlaubt Intuition, die Workbench nach ungültiger Display-ID oder Ablauf der Wartezeit unabhängig zurückzusetzen. In zwölf Kaltstarts blieb kein Intuition-Dialog stehen. [Korrektur und Retest](STAGE_3_WBSTARTUP_FALLBACK.md)
 
+**P1.4 geprüft am 14. Dezember 2026.** Der erweiterte Lauf reproduzierte die 14 bekannten direkten OS-Abweichungen. Die Nachbarwerte zeigen offene Abweichungen beim `STR$`-Rundlauf und bei gebrochenen Exponenten im MathTrans-Pfad des AQB-Potenzoperators. [FFP-Nachbarwerte und Rohwortvergleich](STAGE_3_P1_FFP_NEIGHBORS.md)
+
 ## P2 – RTG-Abdeckung ergänzen
 
 5. **Weitere Picasso-IV-Auflösungen gestaffelt prüfen.** Mit je einem kleinen und großen verfügbaren CLUT8- und HiColor-Modus beginnen. Anschließend die übrigen der 35 in Stage 2 inventarisierten CLUT8-/HiColor-Display-IDs prüfen. Dieselben Proben für `PSET`, `PUT`, `POINT`, maskierte Teilbilder und Fenster-Clipping einsetzen. Vor jedem Lauf die tatsächlich aktive Display-ID und das Pixelformat erfassen. **Abnahme:** Für jede ausgeführte Display-ID liegen Soll-Ist-Werte vor. Verfügbarkeits- oder Speichergrenzen stehen mit dem betroffenen Modus im Protokoll. [Picasso-IV-Inventur](STAGE_2_RTG_XOR_PICASSO_IV_P2.md#p1--zweiter-rtg-treiber)
