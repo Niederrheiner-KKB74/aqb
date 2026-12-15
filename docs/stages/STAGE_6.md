@@ -6,6 +6,8 @@
 
 Den Upstream-Punkt `CHDIR` umsetzen. Programme sollen ihr Arbeitsverzeichnis über einen relativen oder absoluten AmigaDOS-Pfad wechseln und danach relative Dateinamen verwenden können. Bei einem fehlgeschlagenen Wechsel soll die Runtime einen BASIC-Fehler melden und das bisherige Verzeichnis behalten. AmigaOS 3.1/68000 auf OCS und AmigaOS 3.2/68060 mit I/D-Caches und High Fast RAM unter WinUAE 6.0.0 prüfen. **Abnahme.** Die Sprachreferenz beschreibt Syntax und Fehlerverhalten. Die Gastläufe belegen Verzeichniswechsel, relative Datei-I/O und den Fehlerpfad. [Upstream-Punkt](https://github.com/gooofy/aqb/blob/master/TODO.md#core-commands)
 
+**P0 bestanden.** Die CHDIR-Gastprobe und die Kontrollläufe bestanden in beiden Kernprofilen. [CHDIR-Ergebnisbericht](STAGE_6_CHDIR.md)
+
 ## P1 – Suchen und Ersetzen in der Amiga-IDE
 
 Die vorhandene Suche als Ausgangspunkt nehmen. Vor der Umsetzung festlegen, wie ein Treffer bestätigt, übersprungen oder ersetzt wird. Die Änderungen an einem bestehenden BASIC-Programm unter WinUAE prüfen. **Abnahme.** Die IDE kann einen Treffer ersetzen. Ein übersprungener Treffer bleibt erhalten. Der gespeicherte Quelltext enthält die erwarteten Änderungen. [Upstream-Punkt](https://github.com/gooofy/aqb/blob/master/TODO.md#ide)
