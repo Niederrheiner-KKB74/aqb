@@ -10,6 +10,8 @@
 #include <clib/dos_protos.h>
 #include <inline/dos.h>
 
+#include <dos/dos.h>
+
 #define MAXBUF 			  40
 #define MAX_INPUT_BUF   1024
 #define MAX_TOKEN_LEN   1024
@@ -40,6 +42,8 @@ _aio_cls_cb_t    _aio_cls_cb    = NULL;
 _aio_locate_cb_t _aio_locate_cb = NULL;
 
 static BPTR g_stdout, g_stdin;
+
+static BPTR g_initial_dir, g_chdir_lock;
 
 void _AIO_PUTS (USHORT fno, const UBYTE *s)
 {
@@ -681,6 +685,40 @@ void _AIO_INPUTS (USHORT fno, UBYTE **v)
     *v = _astr_dup(g_fis[fno]->input_token);
 }
 
+void CHDIR (const UBYTE *path)
+{
+    BPTR lock = path && *path ? Lock (path, ACCESS_READ) : 0;
+    if (!lock)
+    {
+        ERROR(ERR_BAD_FILE_NAME);
+        return;
+    }
+
+    struct FileInfoBlock *info = AllocDosObject (DOS_FIB, NULL);
+    if (!info)
+    {
+        UnLock (lock);
+        ERROR(ERR_OUT_OF_MEMORY);
+        return;
+    }
+
+    BOOL is_directory = Examine (lock, info) && info->fib_DirEntryType > 0;
+    FreeDosObject (DOS_FIB, info);
+    if (!is_directory)
+    {
+        UnLock (lock);
+        ERROR(ERR_BAD_FILE_NAME);
+        return;
+    }
+
+    BPTR previous = CurrentDir (lock);
+    if (g_chdir_lock)
+        UnLock (g_chdir_lock);
+    else
+        g_initial_dir = previous;
+    g_chdir_lock = lock;
+}
+
 void _AIO_OPEN (UBYTE *fname, USHORT mode, USHORT access, USHORT fno, USHORT recordlen)
 {
     DPRINTF ("_aio_open: fname=%s, mode=%d, access=%d, fno=%d, rl=%d\n",
@@ -834,6 +872,14 @@ void _aio_shutdown(void)
     {
         if (g_fis[i])
             Close (g_fis[i]->fhBPTR);
+    }
+
+    if (g_chdir_lock)
+    {
+        // The startup directory belongs to the caller.
+        CurrentDir (g_initial_dir);
+        UnLock (g_chdir_lock);
+        g_chdir_lock = 0;
     }
 
 	_AIO_SET_DOS_CURSOR_VISIBLE (TRUE);
