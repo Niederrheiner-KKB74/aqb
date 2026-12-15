@@ -12,6 +12,8 @@ Den Upstream-Punkt `CHDIR` umsetzen. Programme sollen ihr Arbeitsverzeichnis üb
 
 Die vorhandene Suche als Ausgangspunkt nehmen. Vor der Umsetzung festlegen, wie ein Treffer bestätigt, übersprungen oder ersetzt wird. Die Änderungen an einem bestehenden BASIC-Programm unter WinUAE prüfen. **Abnahme.** Die IDE kann einen Treffer ersetzen. Ein übersprungener Treffer bleibt erhalten. Der gespeicherte Quelltext enthält die erwarteten Änderungen. [Upstream-Punkt](https://github.com/gooofy/aqb/blob/master/TODO.md#ide)
 
+**P1 bestanden.** Ersetzen, Überspringen, Abbruch, Speichern und Wiederöffnen wurden auf 68000/OCS und 68060 unter WinUAE 6.0.0 geprüft. [Ergebnisbericht](STAGE_6_P1.md)
+
 ## P2 – Weitere Upstream-Punkte priorisieren
 
 Die offenen Einträge im abgegrenzten Bereich BASIC-Kernbefehle und IDE mit Implementierung, Sprachreferenz und vorhandenen Tests abgleichen. `ASC()`, horizontaler Bildlauf und Debugger-Schrittsteuerung sind Beispiele für Einträge mit bestehendem Code, bei denen der verbleibende Umfang zu klären ist. Aus tatsächlich fehlenden Funktionen den nächsten überschaubaren Entwicklungsschritt bestimmen. Für jede Umsetzung die betroffenen Gastproben und mindestens ein Kontrollprofil wählen. [Sprachreferenz](../../help/RefCore.md) · [IDE](../../src/compiler/ide.c) · [Debugger](../../src/compiler/debug.c)
