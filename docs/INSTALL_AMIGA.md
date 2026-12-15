@@ -30,7 +30,7 @@ AQB:aqb -d _aqb -o Work:AQB-projects/fib-cli Work:AQB-projects/fib.bas
 Work:AQB-projects/fib-cli
 ```
 
-Das Programm gibt für `fibonacci%(23)` den Wert `28657` aus. Bei `PRESS ENTER TO QUIT` die Eingabetaste drücken. In Workbench das Projekt-Icon im Arbeitsordner doppelklicken. Es verwendet `AQB:aqb` als Default Tool. Mit F7 kompilieren und mit F5 starten. Einen Kommentar am Anfang des Programms ergänzen und mit rechter Amiga-Taste und S speichern. Das Editorfenster schließen, das Projekt vom Icon erneut öffnen und es nochmals kompilieren und ausführen.
+Das Programm gibt für `fibonacci%(23)` den Wert `28657` aus. Bei `PRESS ENTER TO QUIT` die Eingabetaste drücken. In Workbench das Projekt-Icon im Arbeitsordner doppelklicken. Es verwendet `AQB:aqb` als Default Tool. Mit F7 kompilieren und mit F5 starten. Einen Kommentar am Anfang des Programms ergänzen und mit rechter Amiga-Taste und S speichern. Das Editorfenster schließen, das Projekt vom Icon erneut öffnen und es nochmals kompilieren und ausführen. AQB schreibt beim Speichern und Kompilieren das Icon der Arbeitskopie neu. Das mitgelieferte Icon im Installationsordner bleibt dabei erhalten.
 
 ## Vorhandene Installation aktualisieren
 
