@@ -100,6 +100,9 @@ struct IDE_instance_
     // find/replace
     bool               find_matchCase, find_wholeWord, find_searchBackwards;
     char               find_buf[MAX_LINE_LEN];
+#ifdef __amigaos__
+    char               replace_buf[MAX_LINE_LEN];
+#endif
 
     // console view
     UI_view            view_console;

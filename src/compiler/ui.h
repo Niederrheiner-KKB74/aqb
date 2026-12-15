@@ -68,6 +68,7 @@
 #define KEY_CUT            1041
 #define KEY_COPY           1042
 #define KEY_PASTE          1043
+#define KEY_REPLACE        1044
 
 // debugger
 #define KEY_STOPPED        2000
@@ -152,6 +153,11 @@ uint32_t  UI_clipRead           (uint32_t buf_len, void *buf);
 
 uint16_t  UI_EZRequest          (char *body, char *gadgets, ...);
 char     *UI_FileReq            (char *title);
+#ifdef __amigaos__
+typedef enum { UI_replaceStop, UI_replaceApply, UI_replaceSkip } UI_replaceAction;
+bool      UI_ReplaceReq         (char *buf, char *replacement, uint16_t buf_len, bool *matchCase, bool *wholeWord, bool *searchBackwards);
+UI_replaceAction UI_ConfirmReplace (uint16_t line, uint16_t column);
+#endif
 bool      UI_FindReq            (char *buf, uint16_t buf_len, bool *matchCase, bool *wholeWord, bool *searchBackwards);
 void      UI_HelpBrowser        (void);
 

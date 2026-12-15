@@ -123,7 +123,7 @@ Guenter Bartsch <guenter@zamia.org>
 - linux TUI file dialog
 
 - find/replace dialog
-    * replace
+    * DONE replace (Amiga IDE)
     * port TUI to amiga gadtools
 
 - horizontal scrolling
@@ -142,7 +142,7 @@ Guenter Bartsch <guenter@zamia.org>
 - DONE amiga menus
 - DONE DEL
 - DONE search
-- \_\_\_\_ replace
+- DONE replace (Amiga IDE)
 - \_\_\_\_ block operations
 - DONE goto line
 - DONE show compiler error messages

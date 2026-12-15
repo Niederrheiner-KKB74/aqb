@@ -99,6 +99,7 @@ static struct NewMenu g_newmenu[] =
         { NM_TITLE, (STRPTR) "Find",                0 , 0, 0, 0,},
         {  NM_ITEM, (STRPTR) "Find...",   (STRPTR) "F", 0, 0, (APTR)KEY_FIND,},
         {  NM_ITEM, (STRPTR) "Find next", (STRPTR) "N", 0, 0, (APTR)KEY_FIND_NEXT,},
+        {  NM_ITEM, (STRPTR) "Find and Replace...", (STRPTR) "R", 0, 0, (APTR)KEY_REPLACE,},
 
         { NM_TITLE, (STRPTR) "Run",                 0 , 0, 0, 0,},
         {  NM_ITEM, (STRPTR) "Compile      F7",     0, 0, 0, (APTR)KEY_F7,},
@@ -1291,8 +1292,9 @@ char *UI_FileReq (char *title)
 #define FR_GID_FIND   1
 #define FR_GID_CANCEL 2
 #define FR_GID_STRING 3
+#define FR_GID_REPLACE 4
 
-bool UI_FindReq (char *buf, uint16_t buf_len, bool *matchCase, bool *wholeWord, bool *searchBackwards)
+static bool _findReq (char *buf, char *replacement, uint16_t buf_len, bool *matchCase, bool *wholeWord, bool *searchBackwards)
 {
 
     struct Window   *reqwin = NULL;
@@ -1300,40 +1302,46 @@ bool UI_FindReq (char *buf, uint16_t buf_len, bool *matchCase, bool *wholeWord, 
     struct Gadget   *glist  = NULL;
     struct Gadget   *gad    = NULL;
     struct Gadget   *sgad=NULL, *caseGad=NULL, *wordGad=NULL, *backwardsGad=NULL;
+    struct Gadget   *replaceGad = NULL;
+    WORD             extra = replacement ? 21 : 0;
     bool             res    = FALSE;
 
     if (! (gad = CreateContext(&glist)) )
         goto closedown;
 
     LOG_printf (LOG_DEBUG, "UI_FindReq buf: 0x%08lx (%s)\n", buf, buf);
-    if ( !(sgad = gad = _createGadgetTags (STRING_KIND, gad, 55, 5, 327, 14, "Find:", FR_GID_STRING, 0, GTST_String, (ULONG) buf, GTST_MaxChars, buf_len, TAG_END)) )
+    if ( !(sgad = gad = _createGadgetTags (STRING_KIND, gad, 55, 5, 327, 14, "Find:", FR_GID_STRING, 0, GTST_String, (ULONG) buf, GTST_MaxChars, buf_len - 1, TAG_END)) )
         goto closedown;
 
-    if ( !(caseGad = gad = _createGadgetTags (CHECKBOX_KIND, gad, 56, 25, 23, 14, "Match Case", 0, PLACETEXT_RIGHT, GTCB_Checked, *matchCase, TAG_END)) )
+    if (replacement && !(replaceGad = gad = _createGadgetTags (STRING_KIND, gad, 75, 26, 307, 14, "Replace:", FR_GID_REPLACE, 0,
+                                                        GTST_String, (ULONG) replacement, GTST_MaxChars, buf_len - 1, TAG_END)))
         goto closedown;
 
-    if ( !(wordGad = gad = _createGadgetTags (CHECKBOX_KIND, gad, 56, 41, 23, 14, "Whole Word", 0, PLACETEXT_RIGHT, GTCB_Checked, *wholeWord, TAG_END)) )
+    if ( !(caseGad = gad = _createGadgetTags (CHECKBOX_KIND, gad, 56, 25 + extra, 23, 14, "Match Case", 0, PLACETEXT_RIGHT, GTCB_Checked, *matchCase, TAG_END)) )
         goto closedown;
 
-    if ( !(backwardsGad = gad = _createGadgetTags (CHECKBOX_KIND, gad, 215, 25, 23, 14, "Backwards", 0, PLACETEXT_RIGHT, GTCB_Checked, *searchBackwards, TAG_END)) )
+    if ( !(wordGad = gad = _createGadgetTags (CHECKBOX_KIND, gad, 56, 41 + extra, 23, 14, "Whole Word", 0, PLACETEXT_RIGHT, GTCB_Checked, *wholeWord, TAG_END)) )
         goto closedown;
 
-    if ( !(gad = _createGadgetTags (BUTTON_KIND, gad, 27, 58, 112, 12, "Find", FR_GID_FIND, 0, TAG_END)) )
+    if ( !(backwardsGad = gad = _createGadgetTags (CHECKBOX_KIND, gad, 215, 25 + extra, 23, 14, "Backwards", 0, PLACETEXT_RIGHT, GTCB_Checked, *searchBackwards, TAG_END)) )
         goto closedown;
 
-    if ( !(gad = _createGadgetTags (BUTTON_KIND, gad, 248, 58, 112, 12, "Cancel", FR_GID_CANCEL, 0, TAG_END)) )
+    if ( !(gad = _createGadgetTags (BUTTON_KIND, gad, 27, 58 + extra, 112, 12, replacement ? "Find Next" : "Find", FR_GID_FIND, 0, TAG_END)) )
+        goto closedown;
+
+    if ( !(gad = _createGadgetTags (BUTTON_KIND, gad, 248, 58 + extra, 112, 12, "Cancel", FR_GID_CANCEL, 0, TAG_END)) )
         goto closedown;
 
     if (!(reqwin = OpenWindowTags(  NULL,
                                     WA_Left,        g_win->LeftEdge + g_win->Width/2 - 200,
-                                    WA_Top,         g_win->TopEdge + g_win->Height/2 - 45,
+                                    WA_Top,         g_win->TopEdge + (g_win->Height - 90 - extra)/2,
                                     WA_Width,       400,
-                                    WA_Height,      90,
+                                    WA_Height,      90 + extra,
                                     WA_IDCMP,       IDCMP_RAWKEY | IDCMP_CLOSEWINDOW | IDCMP_GADGETUP,
                                     // FIXME WA_Flags,       ,
                                     // FIXME WA_AutoAdjust,  TRUE,
                                     g_fallbackScreen ? WA_CustomScreen : TAG_IGNORE, g_fallbackScreen,
-                                    WA_Title,         (ULONG) "Find...",
+                                    WA_Title,         (ULONG) (replacement ? "Find and Replace..." : "Find..."),
                                     WA_SmartRefresh,  TRUE,
                                     WA_Activate,      TRUE,
                                     WA_Borderless,    FALSE,
@@ -1378,6 +1386,14 @@ bool UI_FindReq (char *buf, uint16_t buf_len, bool *matchCase, bool *wholeWord, 
             case IDCMP_GADGETUP:
                 switch (gad->GadgetID)
                 {
+                    case FR_GID_STRING:
+                        if (replaceGad)
+                        {
+                            ActivateGadget (replaceGad, reqwin, NULL);
+                            break;
+                        }
+                        /* fall through */
+                    case FR_GID_REPLACE:
                     case FR_GID_FIND:
                         looping = FALSE;
                         res = TRUE;
@@ -1410,10 +1426,19 @@ bool UI_FindReq (char *buf, uint16_t buf_len, bool *matchCase, bool *wholeWord, 
         }
     }
 
-    strncpy (buf, (char *) ((struct StringInfo *)sgad->SpecialInfo)->Buffer, buf_len);
-    *matchCase = caseGad->Flags & GFLG_SELECTED;
-    *wholeWord = wordGad->Flags & GFLG_SELECTED;
-    *searchBackwards = backwardsGad->Flags & GFLG_SELECTED;
+    if (res)
+    {
+        strncpy (buf, (char *)((struct StringInfo *)sgad->SpecialInfo)->Buffer, buf_len - 1);
+        buf[buf_len - 1] = 0;
+        if (replaceGad)
+        {
+            strncpy (replacement, (char *)((struct StringInfo *)replaceGad->SpecialInfo)->Buffer, buf_len - 1);
+            replacement[buf_len - 1] = 0;
+        }
+        *matchCase = caseGad->Flags & GFLG_SELECTED;
+        *wholeWord = wordGad->Flags & GFLG_SELECTED;
+        *searchBackwards = backwardsGad->Flags & GFLG_SELECTED;
+    }
 
 closedown:
 
@@ -1427,6 +1452,31 @@ closedown:
         FreeGadgets (glist);
 
     return res;
+}
+
+bool UI_FindReq (char *buf, uint16_t buf_len, bool *matchCase, bool *wholeWord, bool *searchBackwards)
+{
+    return _findReq (buf, NULL, buf_len, matchCase, wholeWord, searchBackwards);
+}
+
+bool UI_ReplaceReq (char *buf, char *replacement, uint16_t buf_len, bool *matchCase, bool *wholeWord, bool *searchBackwards)
+{
+    return _findReq (buf, replacement, buf_len, matchCase, wholeWord, searchBackwards);
+}
+
+UI_replaceAction UI_ConfirmReplace (uint16_t line, uint16_t column)
+{
+    char message[72];
+    snprintf (message, sizeof(message), "Replace the match on line %u, column %u?", (unsigned)line, (unsigned)column);
+    struct EasyStruct dialog = { sizeof(dialog), 0, (STRPTR)"Find and Replace",
+                                 (STRPTR)message, (STRPTR)"Replace|Skip|Stop" };
+    LONG button = EasyRequestArgs (g_win, &dialog, NULL, NULL);
+    switch (button)
+    {
+        case 1: return UI_replaceApply;
+        case 2: return UI_replaceSkip;
+        default: return UI_replaceStop;
+    }
 }
 
 void UI_HelpBrowser (void)
@@ -1458,7 +1508,7 @@ void UI_updateMenu (bool inDebugMode)
 {
     for (int i =0; i<10; i++)
         _setMenuItemEnabled (0, i, NOSUB, !inDebugMode); // whole project menu
-    for (int i =0; i<2; i++)
+    for (int i =0; i<3; i++)
         _setMenuItemEnabled (2, i, NOSUB, !inDebugMode); // find menu
     for (int i =0; i<2; i++)
         _setMenuItemEnabled (3, i, NOSUB, !inDebugMode); // run menu
