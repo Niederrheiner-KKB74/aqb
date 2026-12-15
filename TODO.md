@@ -166,7 +166,7 @@ Guenter Bartsch <guenter@zamia.org>
 - \_\_\_\_ BREAK STOP
 - DONE CALL
 - \_\_\_\_ CBDL()
-- \_\_\_\_ CHDIR
+- DONE CHDIR
 - DONE CHR$()
 - DONE CINT()
 - DONE CLEAR

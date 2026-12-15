@@ -133,6 +133,21 @@ Syntax:
 
 casts an expression to a different data type
 
+## CHDIR
+
+Syntax:
+
+    CHDIR path
+
+changes the current directory of the running program. The path is a string expression and can be an absolute AmigaDOS path or relative to the current directory. Subsequent file operations resolve relative paths from the new directory. At program exit AQB restores the starting directory.
+
+An empty path, a path that cannot be opened, or a path to a file raises `ERR_BAD_FILE_NAME` (64). The current directory stays the same if the change fails.
+
+    CHDIR "Work:Projects"
+    OPEN "notes.txt" FOR OUTPUT AS #1
+    PRINT #1, "Saved in Work:Projects"
+    CLOSE #1
+
 ## CHR$()
 
 Syntax:
