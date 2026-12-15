@@ -1,0 +1,75 @@
+FailAt 100
+Stack 65536
+Echo "AQB CORE SMOKE" >QA:smoke-status.log
+
+If EXISTS QA:smoke-results
+    Echo "Refusing existing QA:smoke-results. Use a fresh QA volume." >>QA:smoke-status.log
+    Skip Done
+EndIf
+MakeDir QA:smoke-results
+If NOT EXISTS QA:smoke-results
+    Echo "Could not create QA:smoke-results." >>QA:smoke-status.log
+    Skip Done
+EndIf
+
+Assign AQB: QA:install/aqb
+SetEnv AQB AQB:
+CD QA:smoke-results
+
+AQB:aqb -d _brt -o QA:smoke-results/cond QA:cond1.bas >cond.compile.log
+Set result $RC
+Echo "cond1 compile: $result" >>QA:smoke-status.log
+If NOT "$result" EQ "0"
+    Skip Failed
+EndIf
+If NOT EXISTS QA:smoke-results/cond
+    Echo "Missing cond executable" >>QA:smoke-status.log
+    Skip Failed
+EndIf
+QA:smoke-results/cond >cond.run.log
+Set result $RC
+Echo "cond1 run: $result" >>QA:smoke-status.log
+If NOT "$result" EQ "0"
+    Skip Failed
+EndIf
+
+AQB:aqb -d _brt -o QA:smoke-results/ffp QA:ffp_regression.bas >ffp.compile.log
+Set result $RC
+Echo "ffp_regression compile: $result" >>QA:smoke-status.log
+If NOT "$result" EQ "0"
+    Skip Failed
+EndIf
+If NOT EXISTS QA:smoke-results/ffp
+    Echo "Missing ffp executable" >>QA:smoke-status.log
+    Skip Failed
+EndIf
+QA:smoke-results/ffp >ffp.run.log
+Set result $RC
+Echo "ffp_regression run: $result" >>QA:smoke-status.log
+If NOT "$result" EQ "0"
+    Skip Failed
+EndIf
+
+AQB:aqb -d _brt -o QA:smoke-results/io QA:io5.bas >io.compile.log
+Set result $RC
+Echo "io5 compile: $result" >>QA:smoke-status.log
+If NOT "$result" EQ "0"
+    Skip Failed
+EndIf
+If NOT EXISTS QA:smoke-results/io
+    Echo "Missing io executable" >>QA:smoke-status.log
+    Skip Failed
+EndIf
+QA:smoke-results/io >io.run.log
+Set result $RC
+Echo "io5 run: $result" >>QA:smoke-status.log
+If NOT "$result" EQ "0"
+    Skip Failed
+EndIf
+
+Echo "AQB CORE SMOKE COMPLETE" >>QA:smoke-status.log
+Skip Done
+
+Lab Failed
+Echo "AQB CORE SMOKE FAILED" >>QA:smoke-status.log
+Lab Done
