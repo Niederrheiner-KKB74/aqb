@@ -1,0 +1,25 @@
+FailAt 100
+Stack 65536
+Assign AQB: QA:install/aqb
+SetEnv AQB AQB:
+Echo "AQB CORE SMOKE" >QA:smoke-status.log
+AQB:aqb -d _brt -o QA:smoke-cond1 QA:cond1.bas >QA:smoke-cond1.compile.log
+Echo "cond1 compile: $RC" >>QA:smoke-status.log
+If EXISTS QA:smoke-cond1
+    QA:smoke-cond1 >QA:smoke-cond1.run.log
+    Echo "cond1 run: $RC" >>QA:smoke-status.log
+EndIf
+AQB:aqb -d _brt -o QA:smoke-ffp QA:ffp_regression.bas >QA:smoke-ffp.compile.log
+Echo "ffp_regression compile: $RC" >>QA:smoke-status.log
+If EXISTS QA:smoke-ffp
+    QA:smoke-ffp >QA:smoke-ffp.run.log
+    Echo "ffp_regression run: $RC" >>QA:smoke-status.log
+EndIf
+AQB:aqb -d _brt -o QA:smoke-io5 QA:io5.bas >QA:smoke-io5.compile.log
+Echo "io5 compile: $RC" >>QA:smoke-status.log
+If EXISTS QA:smoke-io5
+    CD QA:
+    QA:smoke-io5 >QA:smoke-io5.run.log
+    Echo "io5 run: $RC" >>QA:smoke-status.log
+EndIf
+Echo "AQB CORE SMOKE COMPLETE" >>QA:smoke-status.log
