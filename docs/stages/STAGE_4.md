@@ -21,6 +21,8 @@
 
 6. **Ergebnisse und Paket zusammenführen.** Den geprüften Commit, das LHA, die Matrix und die Nachweise im Ergebnisbericht verlinken. Die in Stage 3 akzeptierten Befunde zu direkten OS-FFP-Aufrufen, BOBs mit zusätzlicher Ziel-Bitplane und `INTERNAL_SERIAL` zwischen zwei WinUAE-Instanzen bleiben dokumentiert. Die Entscheidung zum Wegfall der zusätzlichen Picasso-IV-Matrix gilt fort. **Abnahme.** P0 und P1 sind mit demselben geprüften Paket belegt. Bei Änderungen am Paket liegen die erforderlichen Retests für dieses Paket vor. [Akzeptierte Befunde](STAGE_3_ABSCHLUSS.md#akzeptierte-befunde-und-offener-hardwarepunkt)
 
+**Emulatorprüfungen abgeschlossen am 15. Dezember 2026.** P0 und P1 sind mit demselben geprüften Paket belegt. Der Abschlussbericht dokumentiert Paket, Matrix, Nachweise und akzeptierte Befunde. [Stage-4-Abschlussbericht](STAGE_4_ABSCHLUSS.md)
+
 ## P2.8 – Echte Hardware, offen bis zur Verfügbarkeit
 
 Die Hardwareprüfung bleibt offen und ist vom Emulatorabschluss unabhängig. Sobald geeignete Amiga-Rechner verfügbar sind, zuerst auf 68000/OCS und danach auf 68060 mit AmigaOS 3.2 den CLI- und Workbench-Start, einen FFP-Referenzlauf, Grafik und einen kurzen Debugger-Lauf mit F9, F10 und Fortsetzen prüfen. Auf 68060 Cache-Einstellung und Lage des Fast RAM erfassen. Bei verfügbarer RTG-Hardware Treiber, Pixelformat und aktive Display-ID protokollieren. [Offene Hardwarelaufmatrix](STAGE_2_ABSCHLUSS.md#offene-prüfung-auf-echter-hardware)
