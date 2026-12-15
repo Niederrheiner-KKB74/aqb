@@ -1801,142 +1801,145 @@ static bool isWhitespace (char c)
     return FALSE;
 }
 
-static int16_t _strstr (const char *s, int16_t col, const char *find, bool match_case, bool whole_word, bool backwards)
+static int16_t _find_column (const char *text, int16_t col, const char *query,
+                             bool match_case, bool whole_word, bool backwards)
 {
-    // first character of search string
+    int16_t len = strlen(query);
+    int16_t last = (int16_t)strlen(text) - len;
+    if (backwards && col > last)
+        col = last;
 
-    char c;
-    if ((c = *find++) == 0)
-        return -1;
-    c = match_case ? c : tolower((unsigned char)c);
-
-    int16_t len    = strlen(find);
-    int16_t maxcol = strlen(s) - len;
-
-    if (col > maxcol)
+    for (; col >= 0 && col <= last; col += backwards ? -1 : 1)
     {
-        if (backwards)
-            col = maxcol;
-        else
-            return -1;
-    }
+        if (match_case ? strncmp(text + col, query, len) : strncasecmp(text + col, query, len))
+            continue;
 
-    while (TRUE)
-    {
-        // first character matches ?
-        char sc = s[col];
-        if ( (match_case && (sc!=c))
-              || (!match_case && (char)tolower((unsigned char)sc) != c))
-              goto nextcol;
-
-        // does the rest match?
-        if ( (match_case && strncmp (s+col+1, find, len)) || (!match_case && strncasecmp(s+col+1, find, len)) )
-            goto nextcol;
-
-        if (whole_word)
-        {
-            if (col != 0) // BOL is a word boundary
-            {
-                char sc = s[col-1];
-                if (!isWhitespace(sc))
-                    goto nextcol;
-            }
-
-            if (!isWhitespace (s[col+len+1]))
-                goto nextcol;
-        }
+        if (whole_word && ((col > 0 && !isWhitespace(text[col - 1])) ||
+                           (text[col + len] && !isWhitespace(text[col + len]))))
+            continue;
 
         return col;
-
-nextcol:
-        col = backwards ? col - 1 : col + 1;
-        if ( (col > maxcol) || (col < 0) )
-            return -1;
-    };
-
+    }
     return -1;
 }
 
-
-static void _find_next (IDE_instance ed, bool first)
+static bool _find_next (IDE_instance ed, int16_t advance)
 {
-	if (!strlen(ed->find_buf))
-		return;
+    if (!ed->find_buf[0])
+        return FALSE;
 
     if (ed->editing)
         _commitBuf (ed);
 
-    int16_t col = ed->cursor_col;
-    IDE_line l = ed->cursor_line;
+    IDE_line line = ed->cursor_line;
+    int16_t col = ed->cursor_col - line->indent * INDENT_SPACES;
+    if (col < 0)
+        col = 0;
+    col += advance;
 
-    if (!first)
+    while (line)
     {
-        if (ed->find_searchBackwards)
-        {
-            if (col>0)
-            {
-                col--;
-            }
-            else
-            {
-                l = l->prev;
-                if (!l)
-                    return;
-                col = strlen(l->buf);
-            }
-        }
-		else
-        {
-            col++;
-        }
-    }
-
-    bool found = FALSE;
-    while (!found && l)
-    {
-        LOG_printf (LOG_DEBUG, "_find_next: looking for %s in %s\n", ed->find_buf, l->buf);
-        col = _strstr (l->buf, col, ed->find_buf, ed->find_matchCase, ed->find_wholeWord, ed->find_searchBackwards);
+        col = _find_column (line->buf, col, ed->find_buf, ed->find_matchCase,
+                            ed->find_wholeWord, ed->find_searchBackwards);
         if (col >= 0)
         {
-            found = TRUE;
-            ed->cursor_col = col + l->indent * INDENT_SPACES;
+            ed->cursor_line = line;
+            ed->cursor_col = col + line->indent * INDENT_SPACES;
+            _unfoldCursorLine(ed);
+            ed->cursor_a_line = line->a_line;
+            ed->cursor_v_line = line->v_line;
+            ed->up2date_il_pos = FALSE;
+            return TRUE;
         }
-        else
-        {
-            if (!ed->find_searchBackwards)
-            {
-                l = l->next;
-                col=0;
-            }
-            else
-            {
-                l = l->prev;
-                if (!l)
-                    return;
-                col = strlen(l->buf);
-            }
-        }
-    }
 
-    if (found)
-    {
-        ed->cursor_line = l;
-        _unfoldCursorLine(ed);
-        ed->cursor_a_line = ed->cursor_line->a_line;
-        ed->cursor_v_line = ed->cursor_line->v_line;
-        ed->up2date_il_pos = FALSE;
+        line = ed->find_searchBackwards ? line->prev : line->next;
+        col = ed->find_searchBackwards && line ? line->len : 0;
     }
+    return FALSE;
 }
 
 static void _ide_find (IDE_instance ed)
 {
     if (UI_FindReq (ed->find_buf, MAX_LINE_LEN, &ed->find_matchCase, &ed->find_wholeWord, &ed->find_searchBackwards))
-        _find_next (ed, /*first=*/TRUE);
+        _find_next (ed, 0);
 
     UI_clearView (ed->view_editor);
     _invalidateAll (ed);
     UI_setCursorVisible (ed->view_editor, TRUE);
 }
+
+#ifdef __amigaos__
+static void _ide_replace (IDE_instance ed)
+{
+    if (!UI_ReplaceReq (ed->find_buf, ed->replace_buf, MAX_LINE_LEN,
+                        &ed->find_matchCase, &ed->find_wholeWord, &ed->find_searchBackwards))
+        return;
+
+    int16_t match_len = strlen(ed->find_buf);
+    if (!match_len)
+        return;
+
+    int16_t replacement_len = strlen(ed->replace_buf);
+    int16_t advance = 0;
+    bool found = FALSE;
+    _cancel_mark_mode(ed);
+    while (_find_next(ed, advance))
+    {
+        found = TRUE;
+        IDE_line line = ed->cursor_line;
+        int16_t col = ed->cursor_col - line->indent * INDENT_SPACES;
+        uint16_t tail_len = line->len - col - match_len;
+        line->h_start = ed->cursor_col;
+        line->h_end = ed->cursor_col + match_len;
+        line->up2date = FALSE;
+        _scroll(ed);
+        _repaint(ed);
+
+        UI_replaceAction action = UI_ConfirmReplace (line->a_line + 1, ed->cursor_col + 1);
+        line->h_start = line->h_end = 0;
+        line->up2date = FALSE;
+        if (action == UI_replaceStop)
+            break;
+
+        advance = ed->find_searchBackwards ? -match_len : match_len;
+        if (action == UI_replaceSkip ||
+            (match_len == replacement_len && !memcmp(line->buf + col, ed->replace_buf, match_len)))
+            continue;
+
+        int new_len = line->len - match_len + replacement_len;
+        if (new_len + line->indent * INDENT_SPACES >= MAX_LINE_LEN)
+        {
+            UI_EZRequest ("The replacement would make this line too long.", "OK");
+            break;
+        }
+
+        bool breakpoint = line->bp;
+        memcpy (ed->buf, line->buf, col);
+        memcpy (ed->buf + col, ed->replace_buf, replacement_len);
+        memcpy (ed->buf + col + replacement_len, line->buf + col + match_len, tail_len);
+        ed->buf_len = new_len;
+        ed->changed = TRUE;
+        ed->up2date_il_flags = FALSE;
+        line = _commitBuf (ed);
+        line->bp = breakpoint;
+
+        if (!ed->find_searchBackwards)
+        {
+            // Resume at the original suffix even if editing adjusted the indentation.
+            col = line->len - tail_len;
+            advance = 0;
+        }
+        ed->cursor_col = line->indent * INDENT_SPACES + (col > 0 ? col : 0);
+        ed->up2date_il_pos = FALSE;
+    }
+
+    if (!found)
+        UI_EZRequest ("No match from the cursor.", "OK");
+    UI_clearView (ed->view_editor);
+    _invalidateAll (ed);
+    UI_setCursorVisible (ed->view_editor, TRUE);
+}
+#endif
 
 static void _doClear (IDE_instance ed)
 {
@@ -2326,8 +2329,14 @@ static void _editor_event_cb (UI_view view, uint16_t key, void *user_data)
 
 		case KEY_FIND_NEXT:
 		case KEY_CTRL_N:
-			_find_next (ed, /*first=*/FALSE);
+			_find_next (ed, ed->find_searchBackwards ? -1 : 1);
 			break;
+
+#ifdef __amigaos__
+        case KEY_REPLACE:
+            _ide_replace(ed);
+            break;
+#endif
 
         case KEY_F7:
         case KEY_CTRL_G:
@@ -2493,6 +2502,9 @@ void IDE_open (string sourcefn)
     g_ide->editing              = FALSE;
     g_ide->il_show_error        = FALSE;
     g_ide->find_buf[0]          = 0;
+#ifdef __amigaos__
+    g_ide->replace_buf[0]       = 0;
+#endif
     g_ide->find_matchCase       = FALSE;
     g_ide->find_wholeWord       = FALSE;
     g_ide->find_searchBackwards = FALSE;

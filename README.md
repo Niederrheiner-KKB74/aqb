@@ -250,6 +250,7 @@ resulting AQB declarations typically look like:
     * TAB       - fold or unfold subprograms
     * Amiga-F   - find
     * Amiga-N   - find next
+    * Amiga-R   - find and replace (Amiga IDE)
     * Amiga-B   - mark block
     * Amiga-X   - cut
     * Amiga-C   - copy
@@ -257,6 +258,13 @@ resulting AQB declarations typically look like:
     * Amiga-O   - open file in editor
     * Amiga-S   - save file
     * Amiga-Q   - quit (also Ctrl-C)
+
+In the Amiga IDE, choose **Find and Replace** from the **Find** menu or press **right Amiga + R**.
+Enter the search text and its replacement. An empty replacement deletes the match.
+From the cursor, AQB highlights each match in the selected direction. **Replace**
+changes it, **Skip** advances to the next match and **Stop** ends the search
+while keeping earlier edits. The search ends at the edge of the file. Use
+**Amiga + S** to save the edited source.
 
 ## Benchmark Results
 
