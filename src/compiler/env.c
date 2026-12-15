@@ -716,13 +716,51 @@ static void E_serializeTyProc(TAB_table modTable, Ty_proc proc)
     }
 }
 
+typedef struct
+{
+    S_symbol name;
+    void *value;
+} E_namedEntry;
+
+static int E_compareByName(const void *a, const void *b)
+{
+    const E_namedEntry *left = a;
+    const E_namedEntry *right = b;
+    return strcmp(S_name(left->name), S_name(right->name));
+}
+
+/* Symbol tables hash pointer keys. Give serialized names a stable order
+ * without changing lookups or the order within each overload list. */
+static E_namedEntry *E_sortedEntries(TAB_iter iter, size_t *count)
+{
+    E_namedEntry *entries = NULL;
+    size_t capacity = 0;
+    void *name, *value;
+
+    *count = 0;
+    while (TAB_next(iter, &name, &value))
+    {
+        if (*count == capacity)
+        {
+            capacity = capacity ? capacity * 2 : 16;
+            E_namedEntry *larger = U_poolAlloc(UP_env, capacity * sizeof(*entries));
+            if (*count)
+                memcpy(larger, entries, *count * sizeof(*entries));
+            entries = larger;
+        }
+        entries[(*count)++] = (E_namedEntry){ .name = name, .value = value };
+    }
+    if (*count > 1)
+        qsort(entries, *count, sizeof(*entries), E_compareByName);
+    return entries;
+}
 static void E_serializeEnventriesFlat (TAB_table modTable, S_scope scope)
 {
-    TAB_iter i = S_Iter(scope);
-    S_symbol sym;
-    E_enventry x;
-    while (TAB_next(i, (void **) &sym, (void **)&x))
+    size_t count;
+    E_namedEntry *entries = E_sortedEntries(S_Iter(scope), &count);
+    for (size_t i = 0; i < count; ++i)
     {
+        E_enventry x = entries[i].value;
         LOG_printf (LOG_DEBUG, "E_serializeEnventriesFlat: saving env entry name=%s\n", S_name(x->sym));
         fwrite_u1 (modf, x->kind);
         strserialize(modf, S_name(x->sym));
@@ -768,11 +806,11 @@ static void E_serializeEnventriesFlat (TAB_table modTable, S_scope scope)
 
 static void E_serializeEnventriesOverloaded (TAB_table modTable, S_scope scope)
 {
-    TAB_iter i = S_Iter(scope);
-    S_symbol sym;
-    E_enventryList xl;
-    while (TAB_next(i, (void **) &sym, (void **)&xl))
+    size_t count;
+    E_namedEntry *entries = E_sortedEntries(S_Iter(scope), &count);
+    for (size_t i = 0; i < count; ++i)
     {
+        E_enventryList xl = entries[i].value;
         for (E_enventryListNode xn=xl->first; xn; xn=xn->next)
         {
             E_enventry x = xn->e;
@@ -814,12 +852,12 @@ bool E_saveModule(string modfn, E_module mod)
     TAB_table modTable;  // S_symbol moduleName -> int mid
     modTable = TAB_empty(UP_env);
     TAB_enter (modTable, mod, (void *) (intptr_t) 2);
-    TAB_iter iter = TAB_Iter(g_modCache);
-    S_symbol sym;
-    E_module m2;
+    size_t count;
+    E_namedEntry *imports = E_sortedEntries(TAB_Iter(g_modCache), &count);
     uint16_t mid = 3;
-    while (TAB_next (iter, (void **)&sym, (void**) &m2))
+    for (size_t i = 0; i < count; ++i)
     {
+        E_module m2 = imports[i].value;
         TAB_enter(modTable, m2, (void *) (intptr_t) mid);
 
         fwrite_u2(modf, mid);
@@ -833,7 +871,7 @@ bool E_saveModule(string modfn, E_module mod)
 
     // serialize types
 
-    iter = TAB_Iter(mod->tyTable);
+    TAB_iter iter = TAB_Iter(mod->tyTable);
     void *key;
     Ty_ty ty;
     while (TAB_next(iter, &key, (void **)&ty))
